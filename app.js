@@ -703,7 +703,7 @@ setInterval(() => document.querySelectorAll('[data-countdown]').forEach(e => e.t
 // Dashboard spotlight: catchy, rotating list of open sevas with a live countdown
 // Weekly progress updates (newest first). Shown on the Dashboard for everyone.
 const NEWS = [
-  { date: '2026-12-02', icon: '🚚', title: 'Great news: the carved stone is on its way!', text: 'The carved pink sandstone for our temple has left Rajasthan this week. It is expected to reach DLF Woodland Heights in the second week of December, in time for the Prana Pratishtha.' },
+  { date: '2026-12-02', icon: '🚚', title: 'Our temple stone is on its way!', text: 'The carved pink sandstone has left Rajasthan. Arriving in the 2nd week of December.' },
   { date: '2026-11-24', icon: '🙏', title: 'Door-to-known drive', text: 'Known families in towers A, B, C, D, E and L visited; F and S in progress. Follow-ups after the 30 Nov salary day are under way.' },
   { date: '2026-11-15', icon: '🛕', title: 'Foundation complete · Shivling arrived', text: 'The temple foundation is 100% complete and the Narmadeshwar Shivling has arrived.' },
 ];
