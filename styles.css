@@ -410,3 +410,17 @@ dialog::backdrop { background: rgba(20, 12, 4, .55); }
 .view-foot .link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .tabs .view-tag { margin-left: auto; flex: none; white-space: nowrap; color: var(--gold); font-weight: 600; }
 .grid-2:has(> :only-child) { grid-template-columns: 1fr; }
+
+/* Donate form: amount → pay → details */
+.donate-form .step-h { display: flex; align-items: center; gap: 10px; margin: 16px 0 8px; font-weight: 700; font-size: 1rem; }
+.donate-form .step-h span { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: inline-grid; place-items: center; font-size: .85rem; flex: none; }
+.donate-form .chip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.donate-form .paybox { border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: 14px; padding: 14px; display: grid; gap: 10px; background: var(--surface-2, #faf6ef); }
+.btn.big { width: 100%; justify-content: center; min-height: 52px; font-size: 1.05rem; }
+.btn.disabled { opacity: .55; }
+.pay-qr-wrap { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+#pay-qr { width: 168px; height: 168px; background: #fff; padding: 6px; border-radius: 10px; box-sizing: content-box; }
+#pay-qr img, #pay-qr canvas { width: 168px !important; height: 168px !important; display: block; }
+.donate-form details summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+@media (hover: none) and (pointer: coarse) { .pay-qr-wrap #pay-qr { width: 120px; height: 120px; } #pay-qr img, #pay-qr canvas { width: 120px !important; height: 120px !important; } }
+.btn.big-cta { font-size: 1.05rem; padding-inline: 22px; }

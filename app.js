@@ -315,8 +315,35 @@ function loadOnlineList(force) {
   if (!ONLINE_URL || !ADMIN || (ONL.loading) || (ONL.items && !force)) return;
   if (!adminPw()) { ONL.err = 'login'; return; }
   ONL.loading = true;
-  api({ action: 'list', key: adminPw() }).then(j => { ONL.items = j.items; ONL.err = ''; }).catch(e => { ONL.err = e.message === 'auth' ? 'login' : 'net'; })
-    .finally(() => { ONL.loading = false; if (tab === 'collections' && !document.querySelector('dialog[open]')) render(); else renderHeader(); });
+  api({ action: 'list', key: adminPw() }).then(j => { ONL.items = j.items; ONL.coll = j.collections || []; applySheetPledges(j.pledges || []); ONL.err = ''; ONL.at = Date.now(); }).catch(e => { ONL.err = e.message === 'auth' ? 'login' : 'net'; })
+    .finally(() => { ONL.loading = false; if ((tab === 'collections' || tab === 'pledges') && !document.querySelector('dialog[open]')) render(); else renderHeader(); });
+}
+// Pledges live in the Google Sheet (with mobile numbers). The sheet wins; this phone keeps a copy for offline use.
+const sheetOn = () => !!(ONLINE_URL && ADMIN && adminPw());
+function applySheetPledges(rows) {
+  if (!rows.length) return;
+  rows.forEach(r => {
+    const p = S.pledges.find(x => x.id === r.id), open = !(r.amount > 0);
+    const v = { donor: r.donor, tower: r.tower, flat: r.flat, phone: r.phone, amount: open ? (p?.open === false ? p.amount : 0) : r.amount, open: open && r.status !== 'Fulfilled', paid: r.paid,
+      status: r.status, dueDate: r.dueDate, reminderDate: r.reminderDate, lastReminded: r.lastReminded || undefined, remindCount: r.remindCount || undefined, notes: r.notes, receiptNo: r.receiptNo, fromSheet: true };
+    if (p) Object.assign(p, v); else S.pledges.push({ id: r.id, created: Date.now(), mode: 'UPI', ...v });
+  });
+  save();
+}
+function syncPledge(p) {
+  if (!sheetOn() || !p) return;
+  const { id, receiptNo, donor, tower, flat, phone, amount, open, paid, status, dueDate, reminderDate, lastReminded, remindCount, notes } = p;
+  api({ action: 'pledge', key: adminPw(), p: { id, receiptNo, donor, tower, flat, phone, amount, open, paid, status, dueDate, reminderDate, lastReminded, remindCount, notes } })
+    .catch(() => toast('⚠ Saved on this phone, but the Google Sheet could not be updated. Tap ↻ Refresh later.'));
+}
+function sheetCollections() {
+  if (!sheetOn()) return '';
+  const rows = (ONL.coll || []).slice(-15).reverse();
+  return `<section class="card"><div class="card-h"><h2>📗 Google Sheet — latest collections</h2><span class="muted small">${ONL.at ? 'Updated ' + new Date(ONL.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : ''} · edit or add rows in the sheet, the website follows</span></div>
+    ${rows.length ? `<div class="table-wrap"><table class="rtable"><thead><tr><th>Date</th><th>Donor</th><th>Tower / Flat</th><th class="r">Amount</th><th>Mode</th><th>By</th></tr></thead><tbody>${rows.map(r => `<tr>
+      <td data-label="Date">${fmtD(r.date)}</td><td data-label="Donor"><b>${esc(r.donor || '—')}</b>${r.note ? `<div class="small muted">${esc(r.note)}</div>` : ''}</td><td data-label="Tower / Flat">${esc(r.tower)} ${esc(r.flat)}</td>
+      <td class="r" data-label="Amount"><b>${inr(r.amount)}</b></td><td data-label="Mode">${modeBadge(r.mode)}${r.cashWith ? ` <span class="small muted">with ${esc(r.cashWith)}</span>` : ''}</td><td data-label="By" class="small">${esc(r.by)}${r.files.length ? ` · ${r.files.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">📎${i + 1}</a>`).join(' ')}` : ''}</td></tr>`).join('')}</tbody></table></div>`
+      : empty('No collections in the sheet yet. New collections you add here go straight into it.')}</section>`;
 }
 async function shrinkImage(f, max = 1400) {
   if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return f;
@@ -555,7 +582,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -949,39 +976,83 @@ function donateCard() {
         <div class="eyebrow">Donate to ${esc(st.temple)}</div>
         <h2>Scan · Pay · Send us your receipt 🙏</h2>
         <ol class="steps">
-          <li>Scan the QR with any UPI app and give from <b>${inr(st.minDonation)}</b>, or any amount your heart feels. Every offering is a seva.</li>
-          <li>Take a <b>screenshot</b> of the successful payment.</li>
-          <li>Tap <b>Submit my donation</b>. Enter your name, flat, owner or tenant, and upload the screenshot.</li>
-          <li>Send the receipt on WhatsApp to <b>${esc(st.auditName)} · ${esc(fmtPhone(st.auditPhone))}</b> for audit. Your thank-you receipt follows.</li>
+          <li>Tap <b>Donate now</b> and choose your offering, from <b>${inr(st.minDonation)}</b> or any amount your heart feels.</li>
+          <li>Tap <b>Pay</b>: GPay, PhonePe or Paytm opens with the amount filled in. On a computer, scan the QR shown.</li>
+          <li>Come back, attach the payment screenshot and tap <b>Submit</b>. Your thank-you receipt follows.</li>
         </ol>
         <div class="row-actions">
-          <a class="btn mobile-only" href="${esc(upiLink())}">📱 Pay with UPI app</a>
-          <button class="btn primary" data-act="selfDonate">🧾 Submit my donation</button>
+          <button class="btn primary big-cta" data-act="selfDonate">🙏 Donate now</button>
+          <button class="btn" data-act="selfDonate">🧾 Already paid? Send receipt</button>
           <button class="btn wa" data-act="shareAudit">💬 WhatsApp ${esc(st.auditName)}</button>
         </div>
       </div>
     </div>
   </section>`;
 }
-function selfDonateForm() {
+/* Resident donation: choose amount → pay in the UPI app from the form → come back → attach screenshot → submit.
+   The form is remembered on this phone, so it is still filled in after switching to GPay / PhonePe and back. */
+const DRAFT_KEY = 'templeFundDrive.donateDraft';
+const draftGet = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'); } catch { return {}; } };
+const draftSet = d => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch {} };
+function payLink(amount, note) {
+  const st = S.settings, base = st.upiQr || `upi://pay?pa=${encodeURIComponent(st.upi)}&cu=INR`;
+  const u = base.replace(/([?&])(am|tn|pn)=[^&]*/g, '$1').replace(/&&+/g, '&').replace(/\?&/, '?').replace(/&$/, '');
+  return `${u}&pn=${encodeURIComponent('WHAOWACULTURAL FUND ASSOCIATION')}${amount > 0 ? `&am=${(+amount).toFixed(2)}` : ''}&tn=${encodeURIComponent((note || 'Temple seva').slice(0, 50))}`;
+}
+let QRLIB = null;
+function loadQrLib() {
+  if (QRLIB) return QRLIB;
+  return QRLIB = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; sc.onload = () => res(window.QRCode); sc.onerror = rej; document.head.appendChild(sc); });
+}
+function updatePayBox() {
+  const f = $('#modal-body form[data-form=selfDonate]'); if (!f) return;
+  const amt = Math.round(+f.amount.value || 0), who = [f.tower.value.replace('Tower ', ''), f.flat.value].filter(Boolean).join('-');
+  const link = payLink(amt, `Temple seva${who ? ' ' + who : ''}`);
+  const a = $('#pay-now'); if (a) { a.href = link; a.innerHTML = amt > 0 ? `📱 Pay ${inr(amt)} now` : '📱 Pay now with UPI'; a.classList.toggle('disabled', !(amt > 0)); }
+  const q = $('#pay-qr'); if (!q || q.dataset.link === link) return;
+  q.dataset.link = link;
+  loadQrLib().then(QR => { if (q.dataset.link !== link) return; q.innerHTML = ''; new QR(q, { text: link, width: 168, height: 168, correctLevel: QR.CorrectLevel.M }); const c = $('#pay-qr-cap'); if (c) c.textContent = amt > 0 ? `Scan to pay ${inr(amt)}` : 'Scan to pay'; })
+    .catch(() => { q.innerHTML = `<img src="assets/upi-qr.png" alt="Temple UPI QR" width="168" height="168">`; });
+}
+function saveDraft(extra = {}) {
+  const f = $('#modal-body form[data-form=selfDonate]'); if (!f) return;
+  const v = Object.fromEntries(new FormData(f)); delete v.ref;
+  draftSet({ ...draftGet(), ...v, ...extra, at: Date.now() });
+}
+function selfDonateForm(opts = {}) {
   resetPending([]);
-  const st = S.settings;
-  openModal(`<form class="form" data-form="selfDonate">
-    <h3>🧾 Submit my donation</h3>
-    <p class="hint">Paid by UPI? Fill this in and attach the payment screenshot. Your details go only to the temple committee, for receipts and audit.</p>
-    <div class="grid2">
-      <label class="span2">Your name<input name="donor" required autocomplete="name" placeholder="e.g. Ishita Das"></label>
-      <label>Tower<select name="tower" required><option value="">Choose…</option>${towerOpts('', false)}</select></label>
-      <label>Flat no.<input name="flat" required inputmode="numeric" placeholder="e.g. 082"></label>
-      <fieldset class="span2"><legend>I am the</legend>${radios('occupancy', ['Owner', 'Tenant'], '')}</fieldset>
-      <label>Mobile (WhatsApp)<input name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="10-digit number"></label>
-      <label>Amount paid (₹)<input name="amount" type="number" min="1" step="1" required inputmode="numeric" placeholder="${st.minDonation}"></label>
+  const st = S.settings, d = draftGet(), back = opts.back;
+  openModal(`<form class="form donate-form" data-form="selfDonate" data-nofocus>
+    <h3>🙏 Donate to ${esc(st.temple)}</h3>
+    ${back ? `<div class="callout good">Welcome back! If the payment went through, <b>attach the screenshot in step 3</b> and tap Submit.</div>`
+      : `<p class="hint" style="margin-top:0">Three quick steps. Your details go only to the temple committee, for the receipt and audit.</p>`}
+    <div class="step-h"><span>1</span> Choose your offering</div>
+    <div class="chips">${TIERS.slice(0, 6).map(t => `<button type="button" class="chip ${+d.amount === t ? 'on' : ''}" data-act="setAmt" data-v="${t}">${inr(t)}</button>`).join('')}</div>
+    <label>Amount (₹)<input name="amount" type="number" min="1" step="1" required inputmode="numeric" placeholder="Any amount, e.g. ${st.minDonation}" value="${esc(d.amount || '')}"></label>
+
+    <div class="step-h"><span>2</span> Pay now</div>
+    <div class="paybox">
+      <a id="pay-now" class="btn primary big mobile-only" href="#" data-act="payNow">📱 Pay now with UPI</a>
+      <p class="small muted mobile-only" style="margin:6px 0 0">Opens GPay, PhonePe, Paytm or your bank app with the amount filled in. Pay, then come back here.</p>
+      <div class="pay-qr-wrap"><div id="pay-qr" aria-label="UPI QR code"></div><div><div class="small" id="pay-qr-cap">Scan to pay</div>
+        <div class="upi-id small"><b>${esc(st.upi)}</b> <button type="button" class="btn sm" data-act="copyUpi">Copy UPI ID</button></div>
+        <div class="small muted">Payee: WHAOWACULTURAL FUND ASSOCIATION (HDFC Bank)</div></div></div>
+      <details class="small"><summary>Paid another way?</summary>${radios('mode', ['UPI', 'Bank Transfer', 'Cash to volunteer'], d.mode || 'UPI')}</details>
     </div>
-    <div class="chips">${TIERS.slice(0, 8).map(t => `<button type="button" class="chip" data-act="setAmt" data-v="${t}">${inr(t)}</button>`).join('')}</div>
-    <fieldset><legend>Paid by</legend>${radios('mode', ['UPI', 'Bank Transfer', 'Cash to volunteer'], 'UPI')}
-      <label>UPI transaction / UTR no. <span class="muted small">(optional, from the screenshot)</span><input name="ref" inputmode="numeric" autocomplete="off"></label></fieldset>
-    ${dropzone('Upload payment screenshot')}
+
+    <div class="step-h"><span>3</span> Your details &amp; screenshot</div>
+    <div class="grid2">
+      <label class="span2">Your name<input name="donor" required autocomplete="name" placeholder="e.g. Ishita Das" value="${esc(d.donor || '')}"></label>
+      <label>Tower<select name="tower" required><option value="">Choose…</option>${towerOpts(d.tower || '', false)}</select></label>
+      <label>Flat no.<input name="flat" required inputmode="numeric" placeholder="e.g. 082" value="${esc(d.flat || '')}"></label>
+      <fieldset class="span2"><legend>I am the</legend>${radios('occupancy', ['Owner', 'Tenant'], d.occupancy || '')}</fieldset>
+      <label class="span2">Mobile (WhatsApp)<input name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="10-digit number" value="${esc(d.phone || '')}"></label>
+    </div>
+    ${dropzone('Attach payment screenshot')}
+    <details class="small"><summary>Add UPI transaction / UTR no. (optional)</summary><input name="ref" inputmode="numeric" autocomplete="off" aria-label="UPI transaction or UTR number"></details>
     <div class="actions"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary">Submit 🙏</button></div></form>`);
+  updatePayBox();
+  if (back) setTimeout(() => { const z = $('#modal-body [data-drop]'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 200);
 }
 function auditMsg(r) {
   const st = S.settings;
@@ -1020,6 +1091,7 @@ RENDER.collections = () => {
   </div>
   <section class="card"><div class="card-h"><h2>Day-wise summary</h2><span class="muted small">Tap a day to filter the list</span></div>${daySummary()}</section>
   ${onlineSection()}
+  ${sheetCollections()}
   ${subsSection()}
   <section class="card" id="cash"><div class="card-h"><h2>💵 Cash collection</h2><span class="muted small">Kept separate from UPI until it reaches the temple account</span></div>${cashSection()}</section>
   <section class="card">
@@ -1131,6 +1203,7 @@ function remCard(p) {
     </div></div>`;
 }
 RENDER.pledges = () => {
+  loadOnlineList();
   const t = today(), pend = S.pledges.filter(p => p.status === 'Pending'), due = duePledges();
   const next7 = pend.filter(p => p.reminderDate > t && p.reminderDate <= addDays(t, 7));
   const fulfilled = S.pledges.filter(p => p.status === 'Fulfilled');
@@ -1138,7 +1211,8 @@ RENDER.pledges = () => {
     .sort((a, b) => (a.reminderDate || '9').localeCompare(b.reminderDate || '9'));
   return `
   <div class="toolbar"><button class="btn primary" data-act="addPledge">+ Add pledge</button>
-    <span class="muted small">A part payment in Collections automatically creates a pledge for the balance.</span></div>
+    ${ONLINE_URL ? `<button class="btn" data-act="reloadOnline">↻ Refresh from Google Sheet</button>` : ''}
+    <span class="muted small">${!ONLINE_URL ? 'Saved on this phone only. Connect the Google Sheet to share pledges with the whole committee.' : ONL.err === 'login' ? 'Log in again with the committee password to load the Google Sheet.' : ONL.err === 'net' ? '⚠ Could not reach the Google Sheet — showing this phone\'s copy.' : ONL.at ? `📗 Live from the Google Sheet · ${new Date(ONL.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : 'Loading the Google Sheet…'}</span></div>
   <section class="kpis">
     ${kpi('Pledged, still due', inr(sum(pend.map(pBal))), `${pend.length} families${pend.some(p => p.open) ? ` · ${pend.filter(p => p.open).length} amount not given` : ''}`)}
     ${kpi('Reminders due', due.length, 'today or overdue', due.length ? 'warn' : '')}
@@ -1550,7 +1624,7 @@ function openModal(html, wide = false) {
   hydrate($('#modal-body'));
   renderPending();
   const first = $('#modal-body input:not([type=hidden]):not([type=radio]):not([type=checkbox]), #modal-body select');
-  if (first && !wide) setTimeout(() => first.focus(), 30);
+  if (first && !wide && !$('#modal-body [data-nofocus]')) setTimeout(() => first.focus(), 30);
 }
 function closeModal() { if (modal().open) modal().close(); }
 const cancelSave = (label = 'Save') => `<div class="actions"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary">${label}</button></div>`;
@@ -1703,6 +1777,7 @@ const FORMS = {
       phone: fd.phone.trim(), amount, mode: fd.mode, ref: (fd.ref || '').trim(), receiptIds: ids };
     (S.submissions ||= []).push(rec); save();
     UI.lastSub = rec;
+    { const d = draftGet(); delete d.payAt; delete d.amount; delete d.mode; draftSet(d); }
     if (ONLINE_URL) {
       const btn = $('#modal-body button.primary'); if (btn) { btn.disabled = true; btn.textContent = 'Sending to the temple committee…'; }
       try { await sendSubmission(rec, files); rec.sent = true; } catch (e) { rec.sent = false; }
@@ -1725,13 +1800,24 @@ const FORMS = {
       receiptIds: [...(d ? pending.keep : []), ...newIds],
       occupancy: fd.occupancy || '', cashWith: fd.mode === 'Cash' ? (fd.cashWith || '').trim() || fd.collectedBy.trim() : '', depositedOn: fd.mode === 'Cash' ? fd.depositedOn || '' : '',
     };
-    if (d) Object.assign(d, rec); else { d = { id: uid(), created: Date.now(), ...rec }; S.donations.push(d); }
-    let msg = 'Collection saved 🙏';
+    let msg = 'Collection saved 🙏', toSheet = false;
+    if (!d && sheetOn()) {
+      d = { id: uid(), created: Date.now(), ...rec };
+      try {
+        const files = await Promise.all(pending.files.slice(0, 3).map(async f => { const b = await shrinkImage(f); return { type: b.type || f.type || 'image/jpeg', data: await toB64(b) }; }));
+        const { receiptIds, ...pub } = rec;
+        const j = await api({ action: 'collect', key: adminPw(), rec: { ...pub, id: d.id, pledgeId: fd.pledgeId || '', by: rec.collectedBy || 'Committee (website)' }, files });
+        try { localStorage.setItem(ONL_KEY, JSON.stringify(j.summary)); } catch {} applyOnline(j.summary);
+        (ONL.coll ||= []).push({ ...pub, id: d.id, files: [], by: rec.collectedBy || 'Committee (website)', note: rec.notes });
+        toSheet = true; msg = 'Saved to the Google Sheet 🙏 the website total is updated';
+      } catch (e) { toast('⚠ Google Sheet not reachable — saved on this phone only'); }
+    }
+    if (!toSheet) { if (d && fd.id) Object.assign(d, rec); else { d ||= { id: uid(), created: Date.now(), ...rec }; S.donations.push(d); } }
     if (rec.status === 'Part') {
       const bal = rec.committed - amount, p = S.pledges.find(x => x.sourceDonationId === d.id);
       if (bal > 0) {
         if (p) Object.assign(p, { amount: bal, reminderDate: rec.reminderDate || p.reminderDate, dueDate: rec.reminderDate || p.dueDate });
-        else S.pledges.push({ id: uid(), created: Date.now(), donor: rec.donor, phone: rec.phone, tower: rec.tower, flat: rec.flat, amount: bal, paid: 0, mode: rec.mode, dueDate: rec.reminderDate, reminderDate: rec.reminderDate, status: 'Pending', notes: 'Balance of part payment', sourceDonationId: d.id });
+        else { const np = { id: uid(), created: Date.now(), donor: rec.donor, phone: rec.phone, tower: rec.tower, flat: rec.flat, amount: bal, paid: 0, mode: rec.mode, dueDate: rec.reminderDate, reminderDate: rec.reminderDate, status: 'Pending', notes: 'Balance of part payment', sourceDonationId: d.id }; S.pledges.push(np); syncPledge(np); }
         msg = `Saved — balance ${inr(bal)} added to pledges with reminder on ${fmtD(rec.reminderDate)}`;
       }
     }
@@ -1739,8 +1825,9 @@ const FORMS = {
       const p = S.pledges.find(x => x.id === fd.pledgeId);
       if (p) {
         p.paid = (p.paid || 0) + amount;
-        if (p.open || p.paid >= p.amount) { if (p.open) { p.amount = p.paid; p.open = false; } p.status = 'Fulfilled'; msg = 'Pledge fulfilled 🎉'; }
+        if (p.open || p.paid >= p.amount) { if (p.open) { p.amount = p.paid; p.open = false; } p.status = 'Fulfilled'; msg = 'Pledge fulfilled 🎉' + (toSheet ? ' · Google Sheet updated' : ''); }
         else { p.reminderDate = addDays(today(), 7); msg = `Part paid — ${inr(p.amount - p.paid)} still due`; }
+        syncPledge(p);
       }
     }
     resetPending(); save(); closeModal(); render(); toast(msg);
@@ -1751,9 +1838,10 @@ const FORMS = {
       donor: fd.donor.trim(), tower: fd.tower, flat: fd.flat.trim(), phone: fd.phone.trim(), amount: Math.round(+fd.amount),
       dueDate: fd.dueDate, reminderDate: fd.reminderDate, mode: fd.mode, notes: fd.notes.trim(),
     };
-    if (p) Object.assign(p, rec, { paid: Math.round(+fd.paid || 0), status: fd.status || p.status });
-    else S.pledges.push({ id: uid(), created: Date.now(), paid: 0, status: 'Pending', ...rec });
-    save(); closeModal(); render(); toast('Pledge saved — reminder on ' + fmtD(rec.reminderDate));
+    let q = p;
+    if (p) Object.assign(p, rec, { paid: Math.round(+fd.paid || 0), status: fd.status || p.status, open: !(rec.amount > 0) });
+    else S.pledges.push(q = { id: uid(), created: Date.now(), paid: 0, status: 'Pending', ...rec, open: !(rec.amount > 0) });
+    save(); syncPledge(q); closeModal(); render(); toast('Pledge saved — reminder on ' + fmtD(rec.reminderDate));
   },
   volunteer(fd, form) {
     const all = new FormData(form);
@@ -1842,7 +1930,7 @@ const findP = id => S.pledges.find(x => x.id === id);
 const findPoll = id => S.polls.find(x => x.id === id);
 const ACTIONS = {
   goto: ds => go(ds.tab),
-  reloadOnline: () => { ONL.items = null; ONL.err = ''; loadOnline(); loadOnlineList(true); render(); },
+  reloadOnline: () => { ONL.items = null; ONL.err = ''; loadOnline(); loadOnlineList(true); render(); toast('Refreshing from the Google Sheet…'); },
   markOnline: async ds => {
     if (ds.st === 'Rejected' && !confirm('Mark this submission as not received? It will not be counted.')) return;
     ONL.busy[ds.id] = true; render();
@@ -1892,14 +1980,14 @@ const ACTIONS = {
 
   addPledge: () => pledgeForm(),
   editPledge: ds => pledgeForm(findP(ds.id)),
-  delPledge: ds => { const p = findP(ds.id); if (p && confirm(`Delete pledge of ${p.donor}?`)) { S.pledges = S.pledges.filter(x => x !== p); save(); render(); } },
+  delPledge: ds => { const p = findP(ds.id); if (!p || !confirm(`${sheetOn() ? 'Cancel' : 'Delete'} the pledge of ${p.donor}?`)) return; if (sheetOn()) { p.status = 'Cancelled'; syncPledge(p); } else S.pledges = S.pledges.filter(x => x !== p); save(); render(); },
   remind: ds => {
     const p = findP(ds.id), t = today();
     openWA(p.phone, fillTpl(S.settings.reminderTpl, { name: p.donor, amount: p.open ? 'any amount you wish (from ' + inr(S.settings.minDonation) + ')' : inr(pBal(p)) }));
     Object.assign(p, { lastReminded: t, remindCount: (p.remindCount || 0) + 1, reminderDate: addDays(t, 3) });
-    save(); render(); toast(`${p.phone ? '' : 'No phone saved — pick the contact in WhatsApp. '}Next reminder: ${fmtD(p.reminderDate)}`);
+    save(); syncPledge(p); render(); toast(`${p.phone ? '' : 'No phone saved — pick the contact in WhatsApp. '}Next reminder: ${fmtD(p.reminderDate)}`);
   },
-  snooze: ds => { const p = findP(ds.id); p.reminderDate = addDays(today(), 3); save(); render(); toast('Reminder moved to ' + fmtD(p.reminderDate)); },
+  snooze: ds => { const p = findP(ds.id); p.reminderDate = addDays(today(), 3); save(); syncPledge(p); render(); toast('Reminder moved to ' + fmtD(p.reminderDate)); },
   payPledge: ds => { const p = findP(ds.id); donationForm({ donor: p.donor, phone: p.phone, tower: p.tower, flat: p.flat, amount: p.open ? '' : pBal(p), mode: p.mode, pledgeId: p.id, status: 'Full' }); },
 
   addVolunteer: () => volunteerForm(),
@@ -2012,7 +2100,13 @@ const ACTIONS = {
   delPhoto: ds => { if (!confirm('Remove this photo?')) return; delFiles([ds.id]); S.presentation.photos = S.presentation.photos.filter(p => p.id !== ds.id); save(); render(); },
   delVideo: () => { if (!confirm('Remove the uploaded video?')) return; delFiles([S.presentation.videoFileId]); S.presentation.videoFileId = null; save(); render(); },
 
-  setAmt: ds => { const i = $('#modal-body [name=amount]'); if (i) { i.value = ds.v; i.focus(); } },
+  setAmt: ds => { const i = $('#modal-body [name=amount]'); if (!i) return; i.value = ds.v; document.querySelectorAll('#modal-body .chip[data-v]').forEach(c => c.classList.toggle('on', c.dataset.v === ds.v)); updatePayBox(); saveDraft(); },
+  payNow: (ds, b) => {
+    const f = $('#modal-body form[data-form=selfDonate]'), amt = Math.round(+f.amount.value || 0);
+    if (!(amt > 0)) { f.amount.focus(); return toast('Choose or type the amount first'); }
+    saveDraft({ payAt: Date.now() }); updatePayBox();
+    location.href = b.href;   // opens the UPI app chooser on the phone
+  },
   setCoverage: ds => {
     const cur = (S.coverage || {})[ds.tower] || 0;
     const v = window.prompt(`What % of ${ds.tower} flats have been visited?`, cur); if (v == null) return;
@@ -2206,7 +2300,7 @@ document.addEventListener('click', e => {
   if (fn) { e.preventDefault(); fn(b.dataset, b, e); }
 });
 modal().addEventListener('click', e => { if (e.target === modal()) closeModal(); });
-modal().addEventListener('close', () => { resetPending(); UI.lb = null; });
+modal().addEventListener('close', () => { if ($('#modal-body form[data-form=selfDonate]')) { const d = draftGet(); delete d.payAt; draftSet(d); } resetPending(); UI.lb = null; });
 
 document.addEventListener('submit', e => {
   const form = e.target.closest('form[data-form]'); if (!form) return;
@@ -2217,6 +2311,7 @@ document.addEventListener('submit', e => {
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.filter) { UI.col[el.dataset.filter] = el.value; updateColList(); }
+  if (el.closest && el.closest('form[data-form=selfDonate]')) { if (el.name === 'amount') { document.querySelectorAll('#modal-body .chip[data-v]').forEach(c => c.classList.toggle('on', c.dataset.v === el.value)); } updatePayBox(); saveDraft(); }
   if (el.dataset.lg === 'q') { LG.q = el.value; const l = $('#lg-list'); if (l) l.innerHTML = ledgerList(); }
 });
 document.addEventListener('change', async e => {
@@ -2271,5 +2366,14 @@ document.addEventListener('keydown', e => {
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'admin') return ADMIN ? go('collections') : adminLoginForm(); if (tabOk(h) && h !== tab) { tab = h; render(); } });
 if (location.hash === '#admin' && !ADMIN) setTimeout(adminLoginForm, 0);
 
-loadOnline(); setInterval(loadOnline, 5 * 60000);
+loadOnline(); setInterval(() => { loadOnline(); if (ADMIN && ONLINE_URL && !document.querySelector('dialog[open]')) loadOnlineList(true); }, 5 * 60000);
+// Returning from GPay / PhonePe: if the page was reloaded, reopen the form; if not, jump to the screenshot step
+function resumeDonate() {
+  const d = draftGet(); if (!d.payAt || Date.now() - d.payAt > 3 * 3600000) return;
+  const open = $('#modal-body form[data-form=selfDonate]');
+  if (open) { const c = open.querySelector('.callout.good'); if (!c) { open.querySelector('h3').insertAdjacentHTML('afterend', '<div class="callout good">Welcome back! If the payment went through, <b>attach the screenshot in step 3</b> and tap Submit.</div>'); } const z = open.querySelector('[data-drop]'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  else if (!modal().open) { if (!PUBLIC_TABS.includes(tab)) go('dashboard'); selfDonateForm({ back: true }); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(resumeDonate, 400); });
+setTimeout(resumeDonate, 600);
 render();
