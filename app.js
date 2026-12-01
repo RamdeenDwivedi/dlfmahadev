@@ -105,6 +105,7 @@ const AGENDA = [
 ];
 const VISITED_DONE = Object.fromEntries(['A', 'B', 'C', 'D', 'E', 'L'].map(t => ['Tower ' + t, 100])); // visits completed, 26 Nov 2026
 const VISITED_PART = { 'Tower F': 50, 'Tower S': 20 };   // 2 Dec 2026: F half done, a few flats in S
+const SMALL_TIERS = [501, 1101, 2101, 3101];   // any amount is welcome
 const TIERS = [5101, 11001, 15001, 21001, 51001, 100001, 110001, 121001, 131001, 141001, 151001, 200001];
 const ROADMAP = [
   ['Release advances', 'Lock Rajasthan stone dispatch'], ['Site readiness', 'Book crane for the Shilpi team'],
@@ -893,7 +894,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'donateAmt']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -1394,8 +1395,8 @@ function selfDonateForm(opts = {}) {
     ${back ? `<div class="callout good">Welcome back! If the payment went through, <b>attach the screenshot in step 3</b> and tap Submit.</div>`
       : `<p class="hint" style="margin-top:0">Three quick steps. Your details go only to the temple committee, for the receipt and audit.</p>`}
     <div class="step-h"><span>1</span> Choose your offering</div>
-    <div class="chips">${TIERS.slice(0, 6).map(t => `<button type="button" class="chip ${+d.amount === t ? 'on' : ''}" data-act="setAmt" data-v="${t}">${inr(t)}</button>`).join('')}</div>
-    <label>Amount (₹)<input name="amount" type="number" min="1" step="1" required inputmode="numeric" placeholder="Any amount, e.g. ${st.minDonation}" value="${esc(d.amount || '')}"></label>
+    <div class="chips">${[1101, 2101, ...TIERS.slice(0, 5)].map(t => `<button type="button" class="chip ${+d.amount === t ? 'on' : ''}" data-act="setAmt" data-v="${t}">${inr(t)}</button>`).join('')}</div>
+    <label>Amount (₹)<input name="amount" type="number" min="1" step="1" required inputmode="numeric" placeholder="Any amount, e.g. 1101" value="${esc(d.amount || '')}"></label>
 
     <div class="step-h"><span>2</span> Pay now</div>
     <div class="paybox">
@@ -1757,14 +1758,16 @@ RENDER.seva = () => {
     <section class="card"><h2>Deity sevas & sponsors</h2><div class="rem-list">${(S.idols || []).map(x => `<div class="rem"><div><div class="who">${esc(x.name)}${x.amount ? ` · ${inr(x.amount)}` : ''}</div><div class="meta">${x.note ? esc(x.note) + ' · ' : ''}${x.sponsor ? `Sponsored by <b>${esc(x.sponsor)}</b>` : 'Open for sponsorship — contact the Temple Committee'}</div></div>
       <div class="row-actions">${x.sponsor ? '<span class="badge good">Sponsored</span>' : (() => { const v = sevaVal(idolSeva(x)); return v.open && sevaOpen() ? `<button class="btn sm primary glow" data-act="chooseSeva" data-seva="${x.id}">🙏 Choose this seva</button>` : `<span class="badge good">🔒 Reserved</span>`; })()}<button class="btn sm" data-act="setIdol" data-id="${x.id}">${x.sponsor ? 'Edit' : 'Assign sponsor'}</button></div>${!x.sponsor ? `<div class="chips" style="width:100%">${sheetSeva(x.id) && sheetSeva(x.id).bookings.length ? sevaChips(idolSeva(x)) : ''}</div>` : ''}</div>`).join('')}</div></section>
     <section class="card"><h2>Every offering is a seva</h2>
-      <p style="margin-top:0"><b>Family seva tiers:</b></p><div class="chips">${TIERS.map(t => `<span class="chip">${inr(t)}${t === 100001 ? '+' : ''}</span>`).join('')}</div>
+      <p style="margin-top:0"><b>Every amount is welcome</b> <span class="muted small">· tap an amount to pay and send your details</span></p>
+      <div class="chips tier-pick">${[...SMALL_TIERS, ...TIERS].map(t => `<button type="button" class="chip" data-act="donateAmt" data-v="${t}">${inr(t)}${t === 100001 ? '+' : ''}</button>`).join('')}</div>
+      <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn primary glow" data-act="selfDonate">🙏 Donate now · any amount</button><button class="btn" data-act="selfDonate">🧾 Already paid? Send details</button></div>
       <p><b>Tan • Man • Dhan</b> — time, prayers and sacred offerings are all seva.</p>
       <ul class="small" style="padding-left:18px;display:grid;gap:6px">
         <li><b>Black-stone donor plaque:</b> donor family names engraved permanently beside the temple.</li>
         <li><b>Honoured at the Prana Pratishtha:</b> seva sponsors and the top contributors are honoured during the Mahotsav.</li>
         <li><b>Full accountability:</b> every rupee receipted and shared on the weekly ledger.</li>
       </ul>
-      <div class="callout info"><b>HDFC UPI:</b> ${esc(st.upi)} <button class="btn sm" data-act="copyUpi">Copy</button><br><span class="small">GPay • PhonePe • Paytm • Cards • NetBanking — or reserve a seva now and pay in instalments</span></div>
+      <div class="callout info"><b>HDFC UPI:</b> ${esc(st.upi)} <button class="btn sm" data-act="copyUpi">Copy</button><br><span class="small">GPay • PhonePe • Paytm • Cards • NetBanking · after paying, tap <b>Already paid? Send details</b> with your screenshot, or reserve a seva above and pay in instalments</span></div>
     </section>
   </div>`;
 };
@@ -2702,6 +2705,7 @@ const ACTIONS = {
   },
   delSeva: ds => { S.sevas = S.sevas.filter(v => v.id !== ds.seva); save(); closeModal(); render(); },
   chooseSeva: ds => sevaChoiceForm(ds.seva),
+  donateAmt: ds => { selfDonateForm(); ACTIONS.setAmt({ v: ds.v }); },
   svQuick: ds => { const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return; f.paidNow.value = ds.v; updateSevaForm(); },
   svPayNow: (ds, b) => { const f = $('#modal-body form[data-form=sevaBook2]'); if (f) saveDraft(); location.href = b.href; },
   honourAll: () => honourAllForm(),
