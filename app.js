@@ -1677,6 +1677,43 @@ function driveCard(d) {
       </div>
     </div></article>`;
 }
+/* ---------- Works & quotations (admin only). Contacts are encrypted with the committee password,
+   so phone numbers never appear in the public website code. ---------- */
+const WORKS_ENC = {"s": "StFnsCsRl44fpaCUW8Q/Jw==", "i": "oreeWU4INb2CshN7", "c": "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"};
+const WK = { data: null, err: '', busy: false };
+async function loadWorks() {
+  if (WK.data || WK.busy || !ADMIN) return; const pw = adminPw(); if (!pw) { WK.err = 'login'; return; }
+  WK.busy = true;
+  try {
+    const b = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b(WORKS_ENC.s), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    WK.data = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b(WORKS_ENC.i) }, key, b(WORKS_ENC.c)))); WK.err = '';
+  } catch (e) { WK.err = 'login'; }
+  WK.busy = false; if (tab === 'volunteers' && !document.querySelector('dialog[open]')) render();
+}
+function worksSection() {
+  if (!ADMIN) return '';
+  loadWorks();
+  const head = `<div class="card-h"><h2>🏗️ Works &amp; quotations</h2><span class="muted small">Crane, civil and site works for the Prana Pratishtha · committee only</span></div>`;
+  if (WK.err === 'login') return `<section class="card">${head}${empty('Log in again with the committee password to see the contractors. <button class="btn sm" data-act="adminLogin">Log in</button>')}</section>`;
+  if (!WK.data) return `<section class="card">${head}${empty('Loading…')}</section>`;
+  const W = WK.data, wa = (ph, msg) => `https://api.whatsapp.com/send?phone=${ph.replace(/\D/g, '')}&text=${encodeURIComponent(msg)}`;
+  const quote = v => `Namaste ${v.name.replace(/\s*\(.*\)/, '')} 🙏 This is from the Narmadeshwar Mahadev Temple committee, DLF Woodland Heights. Please share your quotation (hourly and per-day rates) for: crane service to unload and place the carved stone (arriving in the 2nd week of December), and civil / fabrication / painting works. Thank you.`;
+  return `<section class="card">${head}
+    <div class="table-wrap"><table class="rtable"><thead><tr><th>Work</th><th>Assigned to</th><th>Status</th><th>Do by</th></tr></thead><tbody>
+      ${W.tasks.map(t => `<tr><td data-label="Work"><b>${esc(t.work)}</b><div class="small muted">${esc(t.note)}</div></td><td data-label="Assigned to"><span class="chip vol">🙋 ${esc(t.owner)}</span></td>
+        <td data-label="Status"><span class="badge warn">${esc(t.status)}</span></td><td data-label="Do by">${fmtD(t.due)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <h3 style="margin:14px 0 8px">Contractors to ask for quotations</h3>
+    <div class="rem-list">${W.vendors.map(v => `<div class="rem"><div><div class="who">${esc(v.name)} · <span class="muted small">${esc(fmtPhone(v.phone))}</span></div><div class="meta">${esc(v.trade)} · for ${esc(v.for)}</div></div>
+      <div class="row-actions"><a class="btn sm" href="tel:${esc(v.phone)}">📞 Call</a><a class="btn sm wa" href="${wa(v.phone, quote(v))}" target="_blank" rel="noopener">💬 Ask for quotation</a></div></div>`).join('')}</div>
+    <h3 style="margin:14px 0 8px">Support on costing &amp; construction</h3>
+    <div class="rem-list">${W.support.map(v => `<div class="rem"><div><div class="who">${esc(v.name)} · <span class="muted small">${esc(fmtPhone(v.phone))}</span></div><div class="meta">${esc(v.role)}</div></div>
+      <div class="row-actions"><a class="btn sm" href="tel:${esc(v.phone)}">📞 Call</a><a class="btn sm wa" href="${wa(v.phone, 'Namaste Sonali ji 🙏 Need your help on costing for a temple construction quotation:')}" target="_blank" rel="noopener">💬 WhatsApp</a></div></div>`).join('')}</div>
+    <div class="callout info" style="margin-top:12px"><b>Before you agree a price</b><ul class="small" style="margin:6px 0 0;padding-left:18px">${W.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+  </section>`;
+}
 RENDER.volunteers = () => {
   const t = today(), wd = DAYS[parseD(t).getDay()];
   const upcoming = S.drives.filter(d => d.date >= t).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
@@ -1688,6 +1725,7 @@ RENDER.volunteers = () => {
   return `
   <div class="toolbar"><button class="btn primary" data-act="addDrive">+ Plan a drive</button><button class="btn" data-act="addVolunteer">+ Add volunteer</button><button class="btn" data-act="icsAll">📅 All drives to calendar</button></div>
   ${driveAlert()}
+  ${worksSection()}
   ${doorStatus()}
   <section class="kpis">
     ${kpi('Volunteers', S.volunteers.length, `${availToday.length + inToday.size} available today`)}
@@ -2110,7 +2148,7 @@ const FORMS = {
     let h = ''; try { h = await sha256('dlfmahadev:' + String(v.pin || '').toLowerCase().replace(/\s+/g, '')); } catch { return toast('Login needs the https site link'); }
     if (h !== ADMIN_HASH) { form.pin.value = ''; form.pin.focus(); return toast('Wrong password'); }
     ADMIN = true; try { localStorage.setItem(ADMIN_KEY, h); localStorage.setItem(ADMIN_PW, String(v.pin || '').toLowerCase().replace(/\s+/g, '')); } catch {}
-    ONL.items = null; ONL.err = '';
+    ONL.items = null; ONL.err = ''; WK.data = null; WK.err = '';
     closeModal(); render(); toast('Admin view on — remembered on this phone');
   },
   async selfDonate(fd) {
@@ -2316,7 +2354,7 @@ const ACTIONS = {
     delete ONL.busy[ds.id]; render();
   },
   adminLogin: () => adminLoginForm(),
-  adminLogout: () => { ADMIN = false; ONL.items = null; try { localStorage.removeItem(ADMIN_KEY); localStorage.removeItem(ADMIN_PW); } catch {} closeModal(); go(PUBLIC_TABS.includes(tab) ? tab : 'dashboard'); toast('Public view — this is what residents see'); },
+  adminLogout: () => { ADMIN = false; ONL.items = null; WK.data = null; try { localStorage.removeItem(ADMIN_KEY); localStorage.removeItem(ADMIN_PW); } catch {} closeModal(); go(PUBLIC_TABS.includes(tab) ? tab : 'dashboard'); toast('Public view — this is what residents see'); },
   gotoTower: ds => { UI.col = { q: '', date: '', tower: ds.tower, mode: '', status: '' }; go('collections'); },
   closeModal,
   addDonation: () => donationForm(),
