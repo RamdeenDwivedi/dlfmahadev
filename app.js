@@ -692,14 +692,9 @@ function sevaBanner() {
       <div class="spot-flag"><span class="live-dot"></span> LIMITED PERIOD</div>
       <h2>Choose your seva before ${fmtD(SEVA_FREEZE)}</h2>
       <div class="sh-points">
-        <span><i>🙏</i><b>First come,</b> first served</span>
-        <span><i>🧩</i><b>Share a seva</b> in parts of ₹1–4 L</span>
-        <span><i>🗓️</i><b>Pay in instalments,</b> not all at once</span>
-      </div>
-      <div class="sh-link">
-        <a href="${SITE_URL}#seva" target="_blank" rel="noopener">🔗 ${SITE_URL.replace(/^https:\/\//, '')}#seva</a>
-        <button type="button" class="btn sm" data-act="copySevaLink">Copy link</button>
-        <button type="button" class="btn sm wa" data-act="shareSevas">💬 Share on WhatsApp</button>
+        <button type="button" data-act="sevaPick" data-mode="any"><i>🙏</i><b>First come,</b> first served ›</button>
+        <button type="button" data-act="sevaPick" data-mode="parts"><i>🧩</i><b>Share a seva</b> in parts of ₹1–4 L ›</button>
+        <button type="button" data-act="sevaPick" data-mode="part"><i>🗓️</i><b>Pay in instalments,</b> not all at once ›</button>
       </div>
     </div>
     <div class="sh-side">
@@ -750,7 +745,21 @@ function sevaSpotlight() {
     <div class="row-actions" style="justify-content:flex-start"><button class="btn primary glow" data-act="goto" data-tab="seva">🙏 Choose your seva</button><button class="btn wa" data-act="shareSevas">💬 Share with neighbours</button></div>
   </section>`;
 }
-function sevaChoiceForm(id) {
+function sevaPickForm(mode) {
+  const all = [...(S.sevas || []), ...(S.idols || []).filter(x => !x.sponsor).map(idolSeva)].map(x => [x, sevaVal(x)]).filter(([, v]) => v.open > 0);
+  const list = mode === 'parts' ? all.filter(([, v]) => v.parts.length) : all;
+  const title = { any: '🙏 Choose your seva · first come, first served', parts: '🧩 Sevas you can share in parts', part: '🗓️ Choose a seva and pay in instalments' }[mode] || 'Choose your seva';
+  const row = ([x, v]) => `<button type="button" class="pick-row" data-act="chooseSeva" data-seva="${x.id}" data-how="${mode === 'part' ? 'part' : ''}">
+      <span><b>${esc(x.name)}</b><small>${v.booked ? `${lakh(v.open)} of ${lakh(v.total)} still open` : `${inr(x.amount)}${x.slots > 1 ? ` each · ${x.slots}` : ''}`}${v.parts.length ? ` · parts ${v.parts.map(a => lakh(a)).join(' / ')}` : ''}</small></span><span class="pick-go">Book ›</span></button>`;
+  const ev = list.filter(([x]) => x.group === 'event'), rest = list.filter(([x]) => x.group !== 'event');
+  openModal(`<div class="form"><h3>${title}</h3>
+    <p class="hint" style="margin-top:0">${mode === 'part' ? 'Pay a part now and the rest by a date you choose.' : mode === 'parts' ? 'Book a ₹1–4 lakh share of a bigger seva.' : 'Once you reserve, nobody else can book your share.'} Booking closes ${fmtD(SEVA_FREEZE)}.</p>
+    ${ev.length ? `<h4 class="pick-h">🪔 Prana Pratishtha Mahotsav</h4><div class="pick-list">${ev.map(row).join('')}</div>` : ''}
+    ${rest.length ? `<h4 class="pick-h">🛕 Mahadev's home & murtis</h4><div class="pick-list">${rest.map(row).join('')}</div>` : ''}
+    ${list.length ? '' : empty('All of these are reserved 🙏')}
+    <div class="actions"><button type="button" class="btn ghost" data-act="closeModal">Close</button></div></div>`, true);
+}
+function sevaChoiceForm(id, presetHow) {
   const x = findSeva(id); if (!x) return;
   const v = sevaVal(x), st = S.settings, d = draftGet();
   if (!ONLINE_URL) return toast(`Please WhatsApp ${st.auditName} · ${fmtPhone(st.auditPhone)} to book`);
@@ -765,7 +774,7 @@ function sevaChoiceForm(id) {
     <div class="step-h"><span>1</span> Your share</div>
     <div class="seg sv-share">${opts.map(([a, l], i) => `<label><input type="radio" name="share" value="${a}" ${i === 0 ? 'checked' : ''}> ${l}</label>`).join('')}</div>
     <div class="step-h"><span>2</span> How would you like to pay?</div>
-    <div class="seg">${[['full', 'Pay my full share now'], ['part', 'Pay a part now, rest later'], ['later', 'Reserve now, pay later']].map(([k, l], i) => `<label><input type="radio" name="how" value="${k}" ${i === 1 ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+    <div class="seg">${[['full', 'Pay my full share now'], ['part', 'Pay a part now, rest later'], ['later', 'Reserve now, pay later']].map(([k, l]) => `<label><input type="radio" name="how" value="${k}" ${k === (presetHow || 'part') ? 'checked' : ''}> ${l}</label>`).join('')}</div>
     <div class="grid2 sv-pay">
       <label data-sv="now">Paying now (₹)<input name="paidNow" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 25000"><span class="chips sv-quick" style="margin-top:6px"></span></label>
       <label data-sv="next">Next payment on<input name="next" type="date" min="${today()}" max="2027-01-10" value="${addDays(today(), 14)}"></label>
@@ -899,7 +908,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'donateAmt', 'copySevaLink']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'donateAmt', 'copySevaLink', 'sevaPick']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -2709,7 +2718,8 @@ const ACTIONS = {
       <div class="actions">${x.id && !x.bookings.length ? '<button type="button" class="btn ghost danger" data-act="delSeva" data-seva="' + x.id + '">Delete</button>' : ''}<button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary">Save</button></div></form>`);
   },
   delSeva: ds => { S.sevas = S.sevas.filter(v => v.id !== ds.seva); save(); closeModal(); render(); },
-  chooseSeva: ds => sevaChoiceForm(ds.seva),
+  chooseSeva: ds => sevaChoiceForm(ds.seva, ds.how || ''),
+  sevaPick: ds => sevaPickForm(ds.mode),
   copySevaLink: () => copyText(SITE_URL + '#seva'),
   donateAmt: ds => { selfDonateForm(); ACTIONS.setAmt({ v: ds.v }); },
   svQuick: ds => { const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return; f.paidNow.value = ds.v; updateSevaForm(); },

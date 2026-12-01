@@ -500,7 +500,9 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
   background: linear-gradient(120deg, #5b1a1e, #8a2a1c 50%, #b8561d); background-size: 220% 220%; animation: spotBg 14s ease infinite; box-shadow: 0 8px 24px rgba(91, 26, 30, .25); }
 .seva-hero h2 { margin: 6px 0 12px; color: #fff; font-size: 1.35rem; }
 .sh-points { display: flex; flex-wrap: wrap; gap: 8px; }
-.sh-points span { display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 215, 120, .45); border-radius: 999px; padding: 6px 12px; font-size: .9rem; }
+.sh-points span, .sh-points button { display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 215, 120, .45); border-radius: 999px; padding: 6px 12px; font-size: .9rem; }
+.sh-points button { color: #fff8ec; font: inherit; cursor: pointer; }
+.sh-points button:hover { background: rgba(255, 215, 120, .25); }
 .sh-points i { font-style: normal; }
 .sh-points b { color: #ffd76a; font-weight: 700; }
 .sh-side { display: grid; gap: 10px; justify-items: stretch; min-width: 220px; }
@@ -548,3 +550,10 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 .sh-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .sh-link a { color: #ffd76a; font-weight: 600; word-break: break-all; text-decoration: underline; text-underline-offset: 3px; }
 .sh-link .btn { background: rgba(255, 255, 255, .92); }
+
+.pick-h { margin: 14px 0 6px; font-size: .95rem; }
+.pick-list { display: grid; gap: 8px; }
+.pick-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; cursor: pointer; }
+.pick-row:hover { border-color: var(--accent); }
+.pick-row small { display: block; color: var(--muted); }
+.pick-go { color: var(--accent-strong); font-weight: 700; white-space: nowrap; }
