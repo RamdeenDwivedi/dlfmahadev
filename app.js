@@ -364,7 +364,7 @@ function loadFiles(force) {
   FILES.loading = true;
   api({ action: 'files', key: adminPw() }).then(j => { FILES.list = j.files || []; FILES.err = ''; })
     .catch(e => { FILES.err = e.message === 'unknown action' ? 'update' : 'net'; })
-    .finally(() => { FILES.loading = false; if (tab === 'ledger' && !document.querySelector('dialog[open]')) render(); });
+    .finally(() => { FILES.loading = false; if ((tab === 'ledger' || tab === 'collections') && !document.querySelector('dialog[open]')) render(); });
 }
 function filesList() {
   const q = FILES.q.trim().toLowerCase(), list = (FILES.list || []).filter(f => (!FILES.folder || f.folder === FILES.folder)
@@ -389,13 +389,84 @@ function filesSection() {
     </div>
     <div id="files-list">${FILES.list ? filesList() : empty('Loading files…')}</div></section>`;
 }
-function uploadRefForm() {
+/* ---------- Payment screenshots: browse, see the not-mapped gap, map each one to a receipt / pledge / donor ---------- */
+const IMG = {}, IMGQ = new Set();
+const shots = () => (FILES.list || []).filter(f => f.status === 'Mapped' || f.status === 'Not mapped');
+function shotImg(id, el) {
+  if (IMG[id]) { el.innerHTML = `<img src="${IMG[id]}" alt="Payment screenshot">`; return; }
+  if (IMGQ.has(id)) return; IMGQ.add(id);
+  api({ action: 'file', key: adminPw(), id }).then(j => {
+    const bin = atob(j.data), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    IMG[id] = URL.createObjectURL(new Blob([u8], { type: j.type || 'image/jpeg' }));
+    document.querySelectorAll(`[data-shot="${CSS.escape(id)}"]`).forEach(e => e.innerHTML = `<img src="${IMG[id]}" alt="Payment screenshot">`);
+  }).catch(() => { document.querySelectorAll(`[data-shot="${CSS.escape(id)}"]`).forEach(e => e.innerHTML = '<span class="small muted">Could not load</span>'); })
+    .finally(() => IMGQ.delete(id));
+}
+function hydrateShots(root = document) {
+  const els = [...root.querySelectorAll('[data-shot]')];
+  if (!('IntersectionObserver' in window)) return els.forEach(e => shotImg(e.dataset.shot, e));
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); shotImg(e.target.dataset.shot, e.target); } }), { rootMargin: '200px' });
+  els.forEach(e => IMG[e.dataset.shot] ? shotImg(e.dataset.shot, e) : io.observe(e));
+}
+function shotsSection() {
+  if (!sheetOn()) return '';
+  loadFiles();
+  const all = shots(), nm = all.filter(f => f.status === 'Not mapped'), f = UI.shotF ?? 'Not mapped';
+  const list = all.filter(x => !f || x.status === f).slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const head = `<div class="card-h"><h2>🧾 Payment screenshots</h2><div class="row-actions"><button class="btn sm primary" data-act="uploadShot">⬆ Add screenshot</button><button class="btn sm" data-act="reloadFiles">↻</button></div></div>`;
+  if (FILES.err === 'update') return `<section class="card">${head}<div class="callout warn">Update the Apps Script (Deploy › Manage deployments › Edit › New version) to turn on screenshots.</div></section>`;
+  if (!FILES.list) return `<section class="card">${head}${empty('Loading screenshots…')}</section>`;
+  return `<section class="card">${head}
+    <section class="kpis" style="margin:0 0 12px">
+      ${kpi('Screenshots', all.length, inr(sum(all.map(x => x.amount))) + ' collected')}
+      ${kpi('Not mapped', nm.length, inr(sum(nm.map(x => x.amount))) + ' · name / receipt unknown', nm.length ? 'warn' : 'good')}
+      ${kpi('Mapped', all.length - nm.length, inr(sum(all.filter(x => x.status === 'Mapped').map(x => x.amount))), 'good')}
+    </section>
+    <p class="hint">The money is already in the total. Mapping links each screenshot to its receipt, pledge or family, so the ledger matches and nothing is counted twice.</p>
+    <div class="seg" style="margin:6px 0 12px">${[['Not mapped', 'Not mapped'], ['Mapped', 'Mapped'], ['', 'All']].map(([v, l]) => `<label><input type="radio" name="shotf" value="${v}" data-shotf ${f === v ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+    ${list.length ? `<div class="shot-grid">${list.map(x => `<article class="shot-card ${x.status === 'Mapped' ? 'mapped' : ''}">
+      <button type="button" class="shot-img" data-act="mapShot" data-id="${esc(x.id)}" aria-label="Open screenshot"><span data-shot="${esc(x.id)}"><span class="small muted">Loading…</span></span></button>
+      <div class="shot-body"><div class="shot-amt">${inr(x.amount)}</div>
+        <div class="small muted">${x.date ? fmtD(x.date) : '—'}${x.time ? ' · ' + esc(x.time) : ''}</div>
+        <div class="small">${x.status === 'Mapped' ? `✅ <b>${esc(x.mappedName || x.mappedTo)}</b>${x.mappedFlat ? ' · ' + esc(x.mappedFlat) : ''}${x.mappedTo && x.mappedName ? `<div class="muted">${esc(x.mappedTo)}</div>` : ''}`
+          : `<span class="badge warn">Not mapped</span> ${x.payer ? `<span class="muted">shows “${esc(x.payer)}”</span>` : '<span class="muted">no name shown</span>'}`}</div>
+        <button class="btn sm ${x.status === 'Mapped' ? 'ghost' : 'primary'}" data-act="mapShot" data-id="${esc(x.id)}">${x.status === 'Mapped' ? 'Change' : 'Map'}</button></div></article>`).join('')}</div>`
+      : empty(f === 'Not mapped' ? 'Every screenshot is mapped 🙏' : 'No screenshots yet.')}</section>`;
+}
+function shotCandidates(x) {
+  const L = LG.data && !LG.data.error ? LG.data : { receipts: [] }, used = new Set(shots().filter(s => s.status === 'Mapped' && s.id !== x.id).map(s => s.mappedTo));
+  const dd = d => d ? Math.abs((parseD(d) - parseD(x.date || today())) / 864e5) : 99;
+  const rec = L.receipts.filter(r => (r.paid || r.amount)).map(r => ({ key: 'Receipt ' + r.no, name: r.name, flat: r.flat, amount: r.paid || r.amount, date: r.date, what: `Receipt ${r.no} · ${r.status}` }));
+  const pl = S.pledges.filter(p => p.status === 'Pending').map(p => ({ key: 'Pledge ' + p.id, name: p.donor, flat: `${(p.tower || '').replace('Tower ', '')}-${p.flat}`, amount: p.open ? 0 : pBal(p), date: p.dueDate, what: p.open ? 'Pledge · amount not given' : `Pledge · ${inr(pBal(p))} due` }));
+  const all = [...rec, ...pl].filter(c => !used.has(c.key));
+  const same = all.filter(c => c.amount === x.amount).sort((a, b) => dd(a.date) - dd(b.date));
+  return { same, all };
+}
+function mapShotForm(id) {
+  loadLedger();
+  const x = shots().find(f => f.id === id); if (!x) return;
+  const { same, all } = shotCandidates(x);
+  const opt = c => `<option value="${esc(c.key)}|${esc(c.name)}|${esc(c.flat)}">${esc(c.name)} · ${esc(c.flat)} · ${c.amount ? inr(c.amount) : '—'} · ${esc(c.what)}</option>`;
+  openModal(`<form class="form" data-form="mapShot">
+    <input type="hidden" name="id" value="${esc(x.id)}">
+    <h3>🧾 ${inr(x.amount)} · ${x.date ? fmtD(x.date) : ''}${x.time ? ' · ' + esc(x.time) : ''}</h3>
+    <div class="shot-big"><span data-shot="${esc(x.id)}"><span class="small muted">Loading screenshot…</span></span></div>
+    <p class="small muted" style="margin:6px 0 0">${x.payer ? `Name in the screenshot: <b>${esc(x.payer)}</b> · ` : 'No name in the screenshot · '}<a href="${esc(x.link)}" target="_blank" rel="noopener">Open in Google Drive</a></p>
+    ${same.length ? `<div class="callout info"><b>Same amount (${inr(x.amount)}), not yet mapped:</b><div class="rem-list compact" style="margin-top:6px">${same.slice(0, 6).map(c => `<label class="rem" style="cursor:pointer"><span><input type="radio" name="pick" value="${esc(c.key)}|${esc(c.name)}|${esc(c.flat)}"> <b>${esc(c.name)}</b> · ${esc(c.flat)} <span class="muted small">· ${esc(c.what)}${c.date ? ' · ' + fmtD(c.date) : ''}</span></span></label>`).join('')}</div></div>` : ''}
+    <label>Or choose any receipt / pledge<select name="sel"><option value="">—</option>${all.slice().sort((a, b) => a.flat.localeCompare(b.flat)).map(opt).join('')}</select></label>
+    <div class="grid2"><label>Or type the name<input name="name" value="${esc(x.mappedName || x.payer || '')}" placeholder="e.g. Smita"></label><label>Tower / flat<input name="flat" value="${esc(x.mappedFlat || '')}" placeholder="e.g. C-073"></label></div>
+    <div class="actions">${x.status === 'Mapped' ? `<button type="button" class="btn ghost" data-act="unmapShot" data-id="${esc(x.id)}">Mark not mapped</button>` : ''}<button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary">Save mapping</button></div></form>`, true);
+  hydrateShots($('#modal-body'));
+}
+function uploadRefForm(preset = '') {
   resetPending([]);
   openModal(`<form class="form" data-form="uploadRef">
     <h3>⬆ Upload reference files</h3>
     <p class="hint">Screenshots, receipt-book pages, visit or call sheets, registers. Fill in what you know so each file can be matched later; leave the rest blank.</p>
     <div class="grid2">
-      <label class="span2">Folder<select name="folder">${REF_FOLDERS.filter(f => f !== 'Collections' && f !== 'Resident forms').map(f => `<option>${f}</option>`).join('')}</select></label>
+      <label class="span2">Folder<select name="folder">${REF_FOLDERS.filter(f => f !== 'Collections' && f !== 'Resident forms').map(f => `<option ${f === preset ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+      <label>Time of payment<input name="time" type="time" placeholder="optional"></label>
+      <label>Name shown in screenshot<input name="payer" placeholder="optional"></label>
       <label>Date<input name="date" type="date" value="${today()}"></label>
       <label>Amount (₹)<input name="amount" type="number" min="0" inputmode="numeric" placeholder="optional"></label>
       <label>Donor / description<input name="donor" placeholder="e.g. Tower C call sheet, or donor name"></label>
@@ -680,6 +751,7 @@ function render() {
   main.innerHTML = RENDER[tab]() + viewFooter();
   stripAdmin(main);
   hydrate(main);
+  if (ADMIN) hydrateShots(main);
   tickTimers();
   const cs = $('.chart-scroll'), svg = cs && cs.querySelector('svg');
   if (svg) cs.scrollLeft = Math.max(0, +svg.dataset.todayX - cs.clientWidth * 0.6);
@@ -1170,6 +1242,7 @@ RENDER.collections = () => {
     <button class="btn ghost" data-act="exportCSV">⬇ Export CSV</button>
   </div>
   <section class="card"><div class="card-h"><h2>Day-wise summary</h2><span class="muted small">Tap a day to filter the list</span></div>${daySummary()}</section>
+  ${shotsSection()}
   ${onlineSection()}
   ${sheetCollections()}
   ${subsSection()}
@@ -1838,6 +1911,18 @@ function voteForm(p) {
 }
 
 const FORMS = {
+  async mapShot(fd) {
+    const [k1, n1, f1] = String(fd.pick || fd.sel || '').split('|');
+    const name = (fd.name || '').trim(), flat = (fd.flat || '').trim();
+    const mappedTo = k1 || (name ? 'Donor (typed)' : ''), mappedName = k1 ? n1 : name, mappedFlat = k1 ? f1 : flat;
+    if (!mappedTo) return toast('Pick a receipt / pledge, or type the name');
+    const btn = $('#modal-body button.primary'); if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+    try {
+      await api({ action: 'mapFile', key: adminPw(), id: fd.id, status: 'Mapped', mappedTo, mappedName, mappedFlat, by: 'Committee (website)' });
+      const x = shots().find(f => f.id === fd.id); if (x) Object.assign(x, { status: 'Mapped', mappedTo, mappedName, mappedFlat });
+      closeModal(); render(); toast(`Mapped to ${mappedName || mappedTo} 🙏`);
+    } catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Save mapping'; } toast('Could not update the Google Sheet'); }
+  },
   async uploadRef(fd) {
     const files = [...pending.files]; if (!files.length) return toast('Choose at least one file');
     const btn = $('#modal-body button.primary'); let ok = 0, dup = 0, bad = 0;
@@ -1850,7 +1935,7 @@ const FORMS = {
       try {
         if (b.size > 30e6) throw new Error('too big');
         const j = await api({ action: 'upload', key: adminPw(), folder: fd.folder, name, file: { type, data: await toB64(b) },
-          meta: { date: fd.date, amount: fd.amount, donor: fd.donor, flat: fd.flat }, by: 'Committee (website)' });
+          meta: { date: fd.date, amount: fd.amount, donor: fd.donor, flat: fd.flat, time: fd.time, payer: fd.payer, status: 'Not mapped' }, by: 'Committee (website)' });
         j.duplicate ? dup++ : ok++;
       } catch (e) { bad++; }
     }
@@ -2030,6 +2115,12 @@ const findPoll = id => S.polls.find(x => x.id === id);
 const ACTIONS = {
   goto: ds => go(ds.tab),
   uploadRef: () => uploadRefForm(),
+  uploadShot: () => uploadRefForm('UPI screenshots'),
+  mapShot: ds => mapShotForm(ds.id),
+  unmapShot: async ds => {
+    try { await api({ action: 'mapFile', key: adminPw(), id: ds.id, status: 'Not mapped' }); const x = shots().find(f => f.id === ds.id); if (x) Object.assign(x, { status: 'Not mapped', mappedTo: '', mappedName: '', mappedFlat: '' }); closeModal(); render(); toast('Marked not mapped'); }
+    catch (e) { toast('Could not update the Google Sheet'); }
+  },
   reloadFiles: () => { FILES.list = null; loadFiles(true); render(); },
   reloadOnline: () => { ONL.items = null; ONL.err = ''; loadOnline(); loadOnlineList(true); render(); toast('Refreshing from the Google Sheet…'); },
   markOnline: async ds => {
@@ -2418,6 +2509,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const el = e.target;
+  if (el.matches('[data-shotf]')) { UI.shotF = el.value; render(); return; }
   if (el.dataset.files === 'folder') { FILES.folder = el.value; const l = $('#files-list'); if (l) l.innerHTML = filesList(); }
   if (el.name === 'status' && el.closest('form[data-form=donation]')) { const p = $('[data-part]'); if (p) p.hidden = el.value !== 'Part'; }
   if (el.matches('[data-pick]')) { addPending(el.files); el.value = ''; }
