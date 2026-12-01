@@ -354,6 +354,54 @@ function sheetCollections() {
       <td class="r" data-label="Amount"><b>${inr(r.amount)}</b></td><td data-label="Mode">${modeBadge(r.mode)}${r.cashWith ? ` <span class="small muted">with ${esc(r.cashWith)}</span>` : ''}</td><td data-label="By" class="small">${esc(r.by)}${r.files.length ? ` · ${r.files.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">📎${i + 1}</a>`).join(' ')}` : ''}</td></tr>`).join('')}</tbody></table></div>`
       : empty('No collections in the sheet yet. New collections you add here go straight into it.')}</section>`;
 }
+/* Reference files in Google Drive (admin): every screenshot, receipt-book page, visit sheet and register, searchable and matched to date / amount / flat */
+const REF_FOLDERS = ['UPI screenshots', 'Receipt book pages', 'Visit & call sheets', 'Registers & reports', 'Collections', 'Resident forms', 'Ledger exports', 'Other'];
+const FILES = { list: null, loading: false, err: '', q: '', folder: '' };
+function loadFiles(force) {
+  if (!sheetOn() || FILES.loading || (FILES.list && !force)) return;
+  FILES.loading = true;
+  api({ action: 'files', key: adminPw() }).then(j => { FILES.list = j.files || []; FILES.err = ''; })
+    .catch(e => { FILES.err = e.message === 'unknown action' ? 'update' : 'net'; })
+    .finally(() => { FILES.loading = false; if (tab === 'ledger' && !document.querySelector('dialog[open]')) render(); });
+}
+function filesList() {
+  const q = FILES.q.trim().toLowerCase(), list = (FILES.list || []).filter(f => (!FILES.folder || f.folder === FILES.folder)
+    && (!q || [f.name, f.donor, f.flat, f.date, String(f.amount || ''), f.linked].join(' ').toLowerCase().includes(q))).slice().reverse();
+  if (!list.length) return empty(FILES.list && FILES.list.length ? 'No files match.' : 'No files yet. Tap Upload files to add screenshots, receipt pages or visit sheets.');
+  return `<p class="small muted" style="margin:0 0 8px">${list.length} file${list.length === 1 ? '' : 's'}</p><div class="table-wrap"><table class="rtable"><thead><tr><th>File</th><th>Folder</th><th>Date</th><th class="r">Amount</th><th>Donor / flat</th></tr></thead><tbody>
+    ${list.slice(0, 300).map(f => `<tr><td data-label="File"><a href="${esc(f.link)}" target="_blank" rel="noopener">📎 ${esc(f.name)}</a>${f.linked ? `<div class="small muted">${esc(f.linked)}</div>` : ''}</td>
+      <td data-label="Folder" class="small">${esc(f.folder)}</td><td data-label="Date">${f.date ? fmtD(f.date) : '—'}</td><td class="r" data-label="Amount">${f.amount ? inr(f.amount) : '—'}</td>
+      <td data-label="Donor / flat" class="small">${esc(f.donor || '')}${f.flat ? ` · ${esc(f.flat)}` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function filesSection() {
+  if (!ONLINE_URL || !ADMIN) return '';
+  if (!adminPw()) return `<section class="card"><div class="card-h"><h2>🗂 Reference files (Google Drive)</h2></div>${empty('Log in again with the committee password to see the files. <button class="btn sm" data-act="adminLogin">Log in</button>')}</section>`;
+  loadFiles();
+  return `<section class="card"><div class="card-h"><h2>🗂 Reference files (Google Drive)</h2>
+      <div class="row-actions"><button class="btn sm primary" data-act="uploadRef">⬆ Upload files</button><button class="btn sm" data-act="reloadFiles">↻</button></div></div>
+    <p class="hint">Private: stored in the committee's Google Drive, never on the public website. Search by name, flat, date or amount to match a payment with its screenshot or receipt page.</p>
+    ${FILES.err === 'update' ? `<div class="callout warn">Update the Apps Script (Deploy › Manage deployments › Edit › New version) to turn on file storage.</div>` : FILES.err === 'net' ? `<div class="callout warn">Could not reach Google Drive. Tap ↻ to try again.</div>` : ''}
+    <div class="filters" style="grid-template-columns:2fr 1fr">
+      <input type="search" placeholder="Search: name, flat (L-121), date (2026-11-25), amount" data-files="q" value="${esc(FILES.q)}" aria-label="Search files">
+      <select data-files="folder" aria-label="Folder"><option value="">All folders</option>${REF_FOLDERS.map(f => `<option ${FILES.folder === f ? 'selected' : ''}>${f}</option>`).join('')}</select>
+    </div>
+    <div id="files-list">${FILES.list ? filesList() : empty('Loading files…')}</div></section>`;
+}
+function uploadRefForm() {
+  resetPending([]);
+  openModal(`<form class="form" data-form="uploadRef">
+    <h3>⬆ Upload reference files</h3>
+    <p class="hint">Screenshots, receipt-book pages, visit or call sheets, registers. Fill in what you know so each file can be matched later; leave the rest blank.</p>
+    <div class="grid2">
+      <label class="span2">Folder<select name="folder">${REF_FOLDERS.filter(f => f !== 'Collections' && f !== 'Resident forms').map(f => `<option>${f}</option>`).join('')}</select></label>
+      <label>Date<input name="date" type="date" value="${today()}"></label>
+      <label>Amount (₹)<input name="amount" type="number" min="0" inputmode="numeric" placeholder="optional"></label>
+      <label>Donor / description<input name="donor" placeholder="e.g. Tower C call sheet, or donor name"></label>
+      <label>Tower / flat<input name="flat" placeholder="e.g. C-073"></label>
+    </div>
+    ${dropzone('Choose files (images or PDF)')}
+    <div class="actions"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary">Upload</button></div></form>`);
+}
 async function shrinkImage(f, max = 1400) {
   if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return f;
   try {
@@ -824,6 +872,7 @@ function loadLedger() {
 const ST_CLS = s => /^Paid$|Paid earlier/.test(s) ? 'good' : /Part|Pledged|Promised/.test(s) ? 'warn' : '';
 RENDER.ledger = () => {
   loadLedger();
+  const fs = filesSection();
   const d = LG.data;
   if (!d) return `<section class="card">${empty('Loading the ledger…')}</section>`;
   if (d.error) return `<section class="card">${empty('Could not load the ledger. Check your connection and refresh.')}</section>`;
@@ -848,7 +897,7 @@ RENDER.ledger = () => {
       <select data-lg="st" aria-label="Status" ${LG.sec === 'receipts' ? '' : 'disabled'}><option value="">All statuses</option>${statuses.map(x => `<option ${LG.st === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
     </div>
     <div id="lg-list">${ledgerList()}</div>
-  </section>`;
+  </section>${fs}`;
 };
 function ledgerList() {
   const d = LG.data, q = LG.q.trim().toLowerCase().replace(/\s+/g, '');
@@ -1767,6 +1816,25 @@ function voteForm(p) {
 }
 
 const FORMS = {
+  async uploadRef(fd) {
+    const files = [...pending.files]; if (!files.length) return toast('Choose at least one file');
+    const btn = $('#modal-body button.primary'); let ok = 0, dup = 0, bad = 0;
+    for (let i = 0; i < files.length; i++) {
+      if (btn) { btn.disabled = true; btn.textContent = `Uploading ${i + 1} of ${files.length}…`; }
+      const f = files[i], b = /^image\//.test(f.type) ? await shrinkImage(f, 2000) : f;
+      const type = /^image\//.test(f.type) ? (b.type || 'image/jpeg') : f.type;
+      const base = (f.name || `file-${i + 1}`).replace(/\.[^.]+$/, ''), ext = type === 'application/pdf' ? 'pdf' : /png/.test(type) ? 'png' : 'jpg';
+      const name = [fd.date, fd.flat, base].filter(Boolean).join('_').replace(/\s+/g, '-') + '.' + ext;
+      try {
+        if (b.size > 30e6) throw new Error('too big');
+        const j = await api({ action: 'upload', key: adminPw(), folder: fd.folder, name, file: { type, data: await toB64(b) },
+          meta: { date: fd.date, amount: fd.amount, donor: fd.donor, flat: fd.flat }, by: 'Committee (website)' });
+        j.duplicate ? dup++ : ok++;
+      } catch (e) { bad++; }
+    }
+    FILES.list = null; resetPending(); closeModal(); loadFiles(true); render();
+    toast(`${ok} uploaded${dup ? `, ${dup} already there` : ''}${bad ? `, ⚠ ${bad} failed` : ''}`);
+  },
   adminLogin: async (v, form) => {
     let h = ''; try { h = await sha256('dlfmahadev:' + String(v.pin || '').toLowerCase().replace(/\s+/g, '')); } catch { return toast('Login needs the https site link'); }
     if (h !== ADMIN_HASH) { form.pin.value = ''; form.pin.focus(); return toast('Wrong password'); }
@@ -1939,6 +2007,8 @@ const findP = id => S.pledges.find(x => x.id === id);
 const findPoll = id => S.polls.find(x => x.id === id);
 const ACTIONS = {
   goto: ds => go(ds.tab),
+  uploadRef: () => uploadRefForm(),
+  reloadFiles: () => { FILES.list = null; loadFiles(true); render(); },
   reloadOnline: () => { ONL.items = null; ONL.err = ''; loadOnline(); loadOnlineList(true); render(); toast('Refreshing from the Google Sheet…'); },
   markOnline: async ds => {
     if (ds.st === 'Rejected' && !confirm('Mark this submission as not received? It will not be counted.')) return;
@@ -2321,10 +2391,12 @@ document.addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.filter) { UI.col[el.dataset.filter] = el.value; updateColList(); }
   if (el.closest && el.closest('form[data-form=selfDonate]')) { if (el.name === 'amount') { document.querySelectorAll('#modal-body .chip[data-v]').forEach(c => c.classList.toggle('on', c.dataset.v === el.value)); } updatePayBox(); saveDraft(); }
+  if (el.dataset.files === 'q') { FILES.q = el.value; const l = $('#files-list'); if (l) l.innerHTML = filesList(); }
   if (el.dataset.lg === 'q') { LG.q = el.value; const l = $('#lg-list'); if (l) l.innerHTML = ledgerList(); }
 });
 document.addEventListener('change', async e => {
   const el = e.target;
+  if (el.dataset.files === 'folder') { FILES.folder = el.value; const l = $('#files-list'); if (l) l.innerHTML = filesList(); }
   if (el.name === 'status' && el.closest('form[data-form=donation]')) { const p = $('[data-part]'); if (p) p.hidden = el.value !== 'Part'; }
   if (el.matches('[data-pick]')) { addPending(el.files); el.value = ''; }
   if (el.matches('[data-vstower]')) { VS.tower = el.value; render(); }
