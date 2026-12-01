@@ -133,7 +133,7 @@ const EVENT_SEVAS = [
 DEFAULT_SEVAS.push(...EVENT_SEVAS);
 const DEFAULT_IDOLS = [
   ['Narmadeshwar Shivling', 'Shri Murali ji', 0, ''], ['Ganesh Ji', 'Shri Deepak ji', 0, ''], ['Hanuman Ji', 'Gupt Daan 🙏', 0, 'Red stone murti'],
-  ['Nandi Ji', 'Gupt Daan 🙏', 100000, 'Black stone murti & Pratishtha · committed, due by 10 Jan'], ['Kartik Ji', '', 100000, 'Marble murti'], ['Mata Parvati', '', 100000, 'Marble murti'],
+  ['Nandi Ji', 'Gupt Daan 🙏', 100000, 'Black stone murti & Pratishtha · committed, due by 10 Jan'], ['Kartik Ji', '', 50000, 'Marble murti'], ['Mata Parvati', '', 50000, 'Marble murti'],
 ].map(([name, sponsor, amount, note], i) => ({ id: 'idol' + i, name, sponsor, amount, note }));
 const FILMS = {
   short: { label: '1-minute film', en: 'film-1min-en.mp4', hi: 'film-1min-hi.mp4', poster: 'poster-1min.jpg',
@@ -186,7 +186,7 @@ function defaults() {
     donations: SEED_DONATIONS.map(d => ({ ...d })), pledges: SEED_PLEDGES.map(p => ({ ...p })), volunteers: [], drives: [], polls: defaultPolls(),
     weekPlans: {}, dayProofs: [], presentation: { photos: [], videoFileId: null },
     sevas: DEFAULT_SEVAS.map(s => ({ ...s, bookings: s.id === 'seva8' ? [{ id: 'b-gupt-ghanta', name: 'Gupt Daan 🙏', tower: '', flat: '', pledgeId: 'gupt-150k' }] : [] })), idols: DEFAULT_IDOLS.map(x => ({ ...x })),
-    coverage: { ...VISITED_DONE, ...VISITED_PART }, meta: { version: 17 },
+    coverage: { ...VISITED_DONE, ...VISITED_PART }, meta: { version: 18 },
   };
 }
 // Real figures from the fundraising deck / all-in-one brief: ₹10.50 L achieved incl. the first 3 days (₹42,306).
@@ -264,7 +264,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 17;
+const SEED_VERSION = 18;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -285,6 +285,7 @@ function migrateSeeds(s) {
     if (g && !g.bookings.some(b => b.pledgeId === 'gupt-150k')) g.bookings.push({ id: 'b-gupt-ghanta', name: 'Gupt Daan 🙏', tower: '', flat: '', pledgeId: 'gupt-150k' });
     const n = (s.idols || []).find(x => x.name === 'Nandi Ji'); if (n) Object.assign(n, { sponsor: 'Gupt Daan 🙏', note: 'Black stone murti & Pratishtha · committed, due by 10 Jan' });
   }
+  if ((s.meta?.version || 1) < 18) (s.idols || []).forEach(x => { if ((x.name === 'Kartik Ji' || x.name === 'Mata Parvati') && x.amount === 100000) x.amount = 50000; });
   if ((s.meta?.version || 1) < 17) { s.sevas ||= []; EVENT_SEVAS.forEach(e => { if (!s.sevas.some(x => x.id === e.id)) s.sevas.push({ ...e, bookings: [] }); }); }
   if ((s.meta?.version || 1) < 16) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE, ...VISITED_PART };
   const havP = new Set((s.pledges || []).map(p => p.id));
@@ -494,11 +495,26 @@ async function shrinkImage(f, max = 1400) {
   } catch { return f; }
 }
 const toB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(b); });
-async function sendSubmission(rec, files) {
-  const enc = await Promise.all(files.slice(0, 3).map(async f => { const b = await shrinkImage(f); return { type: b.type || f.type || 'image/jpeg', data: await toB64(b) }; }));
-  const { receiptIds, ...pub } = rec;
-  await api({ action: 'submit', rec: pub, files: enc });
+async function fileHash(f) {   // fingerprint of the original screenshot, to stop the same one being sent twice
+  try { const h = await crypto.subtle.digest('SHA-256', await f.arrayBuffer()); return [...new Uint8Array(h)].slice(0, 20).map(x => x.toString(16).padStart(2, '0')).join(''); } catch { return ''; }
 }
+async function sendSubmission(rec, files, extra = {}) {
+  const enc = await Promise.all(files.slice(0, 3).map(async f => { const b = await shrinkImage(f); return { type: b.type || f.type || 'image/jpeg', data: await toB64(b) }; }));
+  const { receiptIds, fileHashes, ...pub } = rec;
+  await api({ action: 'submit', rec: pub, files: enc, origHashes: fileHashes || [], ...extra });
+}
+const SUBMIT_ERR = {
+  'duplicate-ref': 'This UPI transaction number has already been submitted. If you paid again, enter the new transaction number.',
+  'duplicate-file': 'This screenshot has already been submitted. Please attach the screenshot of this payment.',
+  duplicate: 'You already sent this amount today, and the committee has it 🙏 No need to send it again.',
+  rate: 'Too many submissions from this mobile number. Please try again in an hour, or WhatsApp Mr. Ram.',
+  phone: 'Please enter a valid 10-digit Indian mobile number.',
+  name: 'Please enter your name using letters only.',
+  flat: 'Please choose your tower and enter your flat number (e.g. 082).',
+  amount: 'Please enter the amount you paid (up to ₹5,00,000 online; for more, contact Mr. Ram).',
+  file: 'The attachment must be a real screenshot or PDF under 5 MB.',
+  screenshot: 'Please attach the payment screenshot 📎',
+};
 function onlineSection() {
   if (!ONLINE_URL) return `<section class="card"><div class="card-h"><h2>📲 Online submissions</h2></div>${empty('Not connected yet: residents\' "Submit my donation" forms stay on their own phones. Connect the shared Google Sheet to receive them here.')}</section>`;
   loadOnlineList();
@@ -657,9 +673,36 @@ function sevaStats() {
 }
 function sevaBanner() {
   const st = S.settings;
-  return sevaOpen() ? `<div class="callout warn seva-banner"><b>⏳ Seva booking ${sevaDaysLeft() ? `closes in ${sevaDaysLeft()} day${sevaDaysLeft() === 1 ? '' : 's'}, on ${fmtD(SEVA_FREEZE)}` : 'closes today'} · first come, first served · limited period.</b><br>
+  return sevaOpen() ? `<div class="callout warn seva-banner glow-box"><div class="spot-clock mini"><span>Closes in</span><b data-countdown>${sevaCountdown()}</b></div><b>⏳ Seva booking ${sevaDaysLeft() ? `closes in ${sevaDaysLeft()} day${sevaDaysLeft() === 1 ? '' : 's'}, on ${fmtD(SEVA_FREEZE)}` : 'closes today'} · first come, first served · limited period.</b><br>
       Bigger sevas can be <b>shared in parts of ₹1 L, ₹2 L, ₹3 L or ₹4 L</b> and paid in instalments, not all at once. Choose your seva below, or reach out to <b>${esc(st.auditName)} · ${esc(fmtPhone(st.auditPhone))}</b> for any clarification.</div>`
     : `<div class="callout info"><b>Seva booking closed on ${fmtD(SEVA_FREEZE)}.</b> Thank you to every sponsor 🙏 For any offering, reach out to ${esc(st.auditName)} · ${esc(fmtPhone(st.auditPhone))}.</div>`;
+}
+// Countdown to the seva freeze (12 Dec, end of day)
+function sevaCountdown() {
+  const end = new Date(SEVA_FREEZE + 'T23:59:59+05:30') - Date.now();
+  if (end <= 0) return 'Closed';
+  const d = Math.floor(end / 864e5), h = Math.floor(end / 36e5) % 24, m = Math.floor(end / 6e4) % 60;
+  return `${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
+}
+setInterval(() => document.querySelectorAll('[data-countdown]').forEach(e => e.textContent = sevaCountdown()), 30000);
+// Dashboard spotlight: catchy, rotating list of open sevas with a live countdown
+function sevaSpotlight() {
+  if (!sevaOpen()) return '';
+  const open = (S.sevas || []).map(x => [x, sevaVal(x)]).filter(([, v]) => v.open);
+  if (!open.length) return '';
+  const chips = open.map(([x, v]) => `<button class="spot-chip" data-act="chooseSeva" data-seva="${x.id}">${x.group === 'event' ? '🪔' : '🛕'} ${esc(x.name.replace(/\s*\(.*\)$/, ''))} · <b>${lakh(v.open < x.amount ? v.open : x.amount)}</b></button>`).join('');
+  const k = sevaStats();
+  return `<section class="card spotlight">
+    <div class="spot-top">
+      <div><div class="spot-flag"><span class="live-dot"></span> LIMITED PERIOD · FIRST COME, FIRST SERVED</div>
+        <h2>Dedicate a part of Mahadev's home in your family's name</h2>
+        <p>${open.length} sevas still open · share in parts from ₹1 L · pay in instalments · your name on the black-stone donor plaque</p></div>
+      <div class="spot-clock"><span>Seva booking closes in</span><b data-countdown>${sevaCountdown()}</b><small>${fmtD(SEVA_FREEZE)}</small></div>
+    </div>
+    <div class="spot-track" aria-label="Open sevas"><div class="spot-belt">${chips}${chips}</div></div>
+    <div class="spot-bar"><span class="pbar"><span style="width:${Math.max(3, pctOf(k.bookedValue, k.value))}%"></span></span><small>${lakh(k.bookedValue)} of ${lakh(k.value)} booked · ${pctOf(k.bookedValue, k.value).toFixed(0)}%</small></div>
+    <div class="row-actions" style="justify-content:flex-start"><button class="btn primary glow" data-act="goto" data-tab="seva">🙏 Choose your seva</button><button class="btn wa" data-act="shareSevas">💬 Share with neighbours</button></div>
+  </section>`;
 }
 function sevaChoiceForm(id) {
   const x = S.sevas.find(v => v.id === id); if (!x) return;
@@ -751,7 +794,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -778,7 +821,7 @@ function renderHeader() {
   $('#top-progress').innerHTML = `<div><b>${lakh(T.achieved)}</b> of ${lakh(st.target)} · ${T.pct.toFixed(1)}% · <b>${T.daysLeft}</b> days left</div>
     <div class="pbar"><span class="seg-open" style="width:${pctOf(st.opening, st.target)}%"></span><span class="seg-col" style="width:${pctOf(T.collected, st.target)}%"></span></div>`;
   const due = duePledges().length;
-  $('#tabs').innerHTML = visibleTabs().map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'active' : ''}">${l}${k === 'pledges' && due ? ` <span class="badge warn">${due}</span>` : ''}${k === 'collections' && ONL.items && ONL.items.some(x => x.status === 'New') ? ` <span class="badge warn">${ONL.items.filter(x => x.status === 'New').length}</span>` : ''}</button>`).join('')
+  $('#tabs').innerHTML = visibleTabs().map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'active' : ''}">${l}${k === 'pledges' && due ? ` <span class="badge warn">${due}</span>` : ''}${k === 'seva' && sevaOpen() ? ` <span class="badge hot pulse">${sevaDaysLeft() ? sevaDaysLeft() + 'd left' : 'last day'}</span>` : ''}${k === 'collections' && ONL.items && ONL.items.some(x => x.status === 'New') ? ` <span class="badge warn">${ONL.items.filter(x => x.status === 'New').length}</span>` : ''}</button>`).join('')
     + (ADMIN ? `<button class="view-tag admin" data-act="adminLogout" title="Switch to the public view">🔓 Admin · Exit</button>` : '');
   $('#vol-list').innerHTML = S.volunteers.map(v => `<option value="${esc(v.name)}">`).join('');
   document.title = `${st.temple} Seva Drive`;
@@ -818,6 +861,7 @@ RENDER.dashboard = () => {
   return `
   ${driveAlert()}
   ${donateCard()}
+  ${sevaSpotlight()}
   <section class="card">
     <div class="hero-top">
       <div><div class="eyebrow">Achieved so far</div><div class="big">${lakh(T.achieved)} <span class="of">of ${lakh(st.target)}</span></div></div>
@@ -855,7 +899,7 @@ RENDER.dashboard = () => {
   </section>
 
   <div class="grid-2">
-    <section class="card"><div class="card-h"><h2>🏆 Top 5 contributors</h2><span class="muted small">Highest contributions so far · thank you 🙏</span></div>${yajmanList()}</section>
+    <section class="card"><div class="card-h"><h2>🏆 Top 10 contributors</h2><span class="muted small">Highest contributions so far · thank you 🙏</span></div>${yajmanList()}</section>
     <section class="card"><div class="card-h"><h2>🪔 Temple seva slots</h2><button class="btn sm" data-act="goto" data-tab="seva">Open →</button></div>${sevaMini()}</section>
   </div>
 
@@ -941,17 +985,45 @@ function towerList() {
     </tbody></table></div>
     <p class="hint" style="margin-top:8px">Drive money by tower comes from the receipt book (paid receipts with a flat). UPI payments without a flat, cash totals and Google Sheet entries are in the overall total but not split by tower. So far the drive has visited <b>known families only (door-to-known)</b>; a full door-to-door round of every flat has not started in any tower. Tap a bar to change its %. Revisit counts come from the visit sheets (towers ${V ? Object.keys(V.towers).join(', ') : '…'}).</p>`;
 }
-// Top 5 contributors (committee + latest WH register PDF, 26 Nov 2026). Gupt Daan donors are never named.
-const YAJMANS = [
+// Honour roll: special sponsors confirmed by the committee + the WH register (before the drive) + paid receipts in the drive book.
+// Gupt Daan donors are never named. Corrections come from the Temple Committee (Mr. Ram).
+const HONOUR_SPECIAL = [
   { donor: 'Gupt Daan 🙏', note: 'Temple Ghanta & Nandi Ji sponsorship', amount: 150000, committed: 'committed · due by 10 Jan' },
   { donor: 'Shri Murali ji', note: 'Narmadeshwar Shivling', amount: 50000 },
-  { donor: 'Saikat Sarkar', note: 'P-034', amount: 25001 },
-  { donor: 'Sudipta Paul', note: 'E-022', amount: 21000 },
-  { donor: 'Omprakash Prajapat', note: 'L-063', amount: 21000 },
 ];
+const normName = n => String(n || '').toLowerCase().replace(/\b(mr|mrs|ms|shri|smt|dr|ji)\b\.?/g, '').replace(/[^a-z]/g, '');
+const normFlat = f => { const m = String(f || '').toUpperCase().match(/([A-Z])\s*-?\s*0*(\d{1,3})/); return m ? `${m[1]}-${m[2].padStart(3, '0')}` : ''; };
+function honourRoll() {
+  const L = LG.data && !LG.data.error ? LG.data : null;
+  const out = HONOUR_SPECIAL.map((x, i) => ({ ...x, order: -10 + i }));
+  if (!L) return out;
+  const fam = L.before.map((x, i) => ({ donor: x.name, flat: x.flat, key: normFlat(x.flat), nk: normName(x.name), amount: x.amount, before: x.amount, drive: 0, order: i }));
+  L.receipts.filter(r => /^(Paid|Part)/.test(r.status) && (r.paid || 0) > 0).forEach((r, i) => {
+    const k = normFlat(r.flat), nk = normName(r.name);
+    const f = fam.find(x => (k && x.key === k) || (nk.length > 3 && x.nk && (x.nk.includes(nk) || nk.includes(x.nk)) && x.key[0] === k[0]));
+    if (f) { if (Math.abs(f.before - r.paid) > f.before * 0.05) { f.drive += r.paid; f.amount += r.paid; } }   // same amount = the earlier gift, not a new one
+    else if (!/name not written/i.test(r.name)) fam.push({ donor: r.name, flat: r.flat, key: k, nk, amount: r.paid, before: 0, drive: r.paid, order: 1000 + i });
+  });
+  return out.concat(fam.filter(x => x.amount > 0).sort((a, b) => b.amount - a.amount || a.order - b.order)
+    .map(x => ({ donor: x.donor, note: x.flat || '', amount: x.amount, split: x.before && x.drive ? `${inr(x.before)} earlier + ${inr(x.drive)} in the drive` : '' })));
+}
+const honourRow = (x, i) => `<li><span class="rank">${i + 1}</span><span><b>${esc(x.donor)}</b><small>${esc(x.note)}${x.split ? ` · ${esc(x.split)}` : ''}</small></span>
+    <span class="r"><b>${inr(x.amount)}</b>${x.committed ? `<small>${esc(x.committed)}</small>` : ''}</span></li>`;
 function yajmanList() {
-  return `<ol class="yaj">${YAJMANS.map((x, i) => `<li><span class="rank">${i + 1}</span><span><b>${esc(x.donor)}</b><small>${esc(x.note)}</small></span>
-    <span class="r"><b>${inr(x.amount)}</b>${x.committed ? `<small>${esc(x.committed)}</small>` : ''}</span></li>`).join('')}</ol>`;
+  loadLedger();
+  const all = honourRoll();
+  return `<ol class="yaj">${all.slice(0, 10).map(honourRow).join('')}</ol>
+    <div class="row-actions" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap">
+      <button class="btn sm" data-act="honourAll">📜 See all ${all.length > 10 ? all.length + ' ' : ''}contributors</button>
+      <button class="btn sm ghost" data-act="honourFix">✏️ Something not correct?</button></div>`;
+}
+function honourAllForm() {
+  const all = honourRoll(), st = S.settings;
+  openModal(`<div class="form"><h3>📜 Honour roll · every family that has given</h3>
+    <p class="hint" style="margin-top:0">From the WH donor register and the drive receipt book. Gupt Daan sponsors are not named. If your name or amount is not correct, the Temple Committee will update it.</p>
+    <input type="search" placeholder="Search your name or flat (e.g. L-121)" data-honour aria-label="Search contributors">
+    <ol class="yaj" id="honour-list" style="margin-top:10px">${all.map(honourRow).join('')}</ol>
+    <div class="actions"><button type="button" class="btn ghost wa" data-act="honourFix">✏️ Report a correction to ${esc(st.auditName)}</button><button type="button" class="btn primary" data-act="closeModal">Close</button></div></div>`, true);
 }
 function sevaMini() {
   const k = sevaStats();
@@ -999,7 +1071,7 @@ function todaysDrive() {
 const LG = { data: null, loading: false, q: '', sec: 'receipts', st: '' };
 function loadLedger() {
   if (LG.data || LG.loading) return; LG.loading = true;
-  fetch('assets/ledger.json?v=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => { LG.data = d; if ((tab === 'ledger' || tab === 'volunteers' || (tab === 'dashboard' && ADMIN)) && !document.querySelector('dialog[open]')) render(); })
+  fetch('assets/ledger.json?v=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => { LG.data = d; if ((tab === 'ledger' || tab === 'volunteers' || tab === 'dashboard') && !document.querySelector('dialog[open]')) render(); })
     .catch(() => { LG.data = { error: true }; if (tab === 'ledger') render(); });
 }
 const ST_CLS = s => /^Paid$|Paid earlier/.test(s) ? 'good' : /Part|Pledged|Promised/.test(s) ? 'warn' : '';
@@ -1232,6 +1304,7 @@ function selfDonateForm(opts = {}) {
     </div>
 
     <div class="step-h"><span>3</span> Your details &amp; screenshot</div>
+    <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
     <div class="grid2">
       <label class="span2">Your name<input name="donor" required autocomplete="name" placeholder="e.g. Ishita Das" value="${esc(d.donor || '')}"></label>
       <label>Tower<select name="tower" required><option value="">Choose…</option>${towerOpts(d.tower || '', false)}</select></label>
@@ -1501,7 +1574,7 @@ function sevaRows(list) {
         <td class="r" data-label="Offering">${inr(x.amount)}${x.slots > 1 ? ` each · ${x.slots}` : ''}</td>
         <td data-label="Progress"><div class="seva-prog"><span class="pbar ${v.open ? '' : 'good'}"><span style="width:${v.pct}%"></span></span><span class="small">${v.open ? (v.booked ? `${lakh(v.booked)} booked · <b>${lakh(v.open)} open</b>` : `<b>Open</b> · ${lakh(v.total)}`) : '✅ Fully sponsored'}</span></div></td>
         <td data-label="Sponsors"><div class="chips">${x.bookings.map(b => `<span class="chip vol">${esc(b.name)}${b.amount && +b.amount < x.amount ? ` · ${lakh(+b.amount)}` : ''}${b.flat ? ` · ${esc(b.tower)} ${esc(b.flat)}` : ''} ${bookingPaid(b) ? '✓' : '⏳'}<button data-act="unbookSeva" data-seva="${x.id}" data-b="${b.id}" title="Cancel booking">×</button></span>`).join('') || '<span class="muted small">—</span>'}</div></td>
-        <td data-label=""><div class="row-actions">${v.open && sevaOpen() ? `<button class="btn sm primary" data-act="chooseSeva" data-seva="${x.id}">🙏 Choose this seva</button>` : ''}${v.open && left > 0 ? `<button class="btn sm" data-act="bookSeva" data-seva="${x.id}">Book</button>` : ''}<button class="btn sm icon" data-act="editSeva" data-seva="${x.id}" title="Edit">✏️</button></div></td></tr>`;
+        <td data-label=""><div class="row-actions">${v.open && sevaOpen() ? `<button class="btn sm primary glow" data-act="chooseSeva" data-seva="${x.id}">🙏 Choose this seva</button>` : ''}${v.open && left > 0 ? `<button class="btn sm" data-act="bookSeva" data-seva="${x.id}">Book</button>` : ''}<button class="btn sm icon" data-act="editSeva" data-seva="${x.id}" title="Edit">✏️</button></div></td></tr>`;
   }).join('');
 }
 RENDER.seva = () => {
@@ -2009,20 +2082,29 @@ const FORMS = {
     const amount = Math.round(+fd.amount);
     if (!(amount > 0)) return toast('Enter the amount you paid');
     if (!fd.occupancy) return toast('Please choose Owner or Tenant');
-    if (String(fd.phone).replace(/\D/g, '').length < 10) return toast('Enter your 10-digit mobile number');
-    if (fd.mode !== 'Cash to volunteer' && !pending.files.length) return toast('Please upload the payment screenshot 📎');
+    const phone = String(fd.phone).replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(phone)) return toast(SUBMIT_ERR.phone);
+    if (fd.mode !== 'Cash to volunteer' && !pending.files.length) return toast(SUBMIT_ERR.screenshot);
+    if (pending.files.some(f => f.size > 15e6)) return toast(SUBMIT_ERR.file);
     const files = [...pending.files];
-    const ids = await storeFiles(files);
+    const fileHashes = (await Promise.all(files.map(fileHash))).filter(Boolean);
+    const mine = S.submissions || [];
+    if (fileHashes.some(h => mine.some(x => (x.fileHashes || []).includes(h)))) return toast(SUBMIT_ERR['duplicate-file']);
+    if ((fd.ref || '').replace(/\D/g, '').length >= 6 && mine.some(x => x.ref && x.ref.replace(/\D/g, '') === fd.ref.replace(/\D/g, ''))) return toast(SUBMIT_ERR['duplicate-ref']);
     const rec = { id: uid(), created: Date.now(), date: today(), donor: fd.donor.trim(), tower: fd.tower, flat: fd.flat.trim(), occupancy: fd.occupancy,
-      phone: fd.phone.trim(), amount, mode: fd.mode, ref: (fd.ref || '').trim(), receiptIds: ids };
+      phone, amount, mode: fd.mode, ref: (fd.ref || '').trim(), receiptIds: [], fileHashes };
+    if (ONLINE_URL) {
+      const btn = $('#modal-body button.primary'); if (btn) { btn.disabled = true; btn.textContent = 'Sending to the temple committee…'; }
+      try { await sendSubmission(rec, files, { website: fd.website || '' }); rec.sent = true; }
+      catch (e) {
+        if (SUBMIT_ERR[e.message]) { if (btn) { btn.disabled = false; btn.textContent = 'Submit 🙏'; } return toast(SUBMIT_ERR[e.message]); }
+        rec.sent = false;   // network problem: keep it on this phone and offer WhatsApp
+      }
+    }
+    rec.receiptIds = await storeFiles(files);
     (S.submissions ||= []).push(rec); save();
     UI.lastSub = rec;
     { const d = draftGet(); delete d.payAt; delete d.amount; delete d.mode; draftSet(d); }
-    if (ONLINE_URL) {
-      const btn = $('#modal-body button.primary'); if (btn) { btn.disabled = true; btn.textContent = 'Sending to the temple committee…'; }
-      try { await sendSubmission(rec, files); rec.sent = true; } catch (e) { rec.sent = false; }
-      save();
-    }
     UI.lastShare = files.filter(f => f.type.startsWith('image/') || f.type === 'application/pdf').map((f, i) => f instanceof File ? f : new File([f], `receipt-${i + 1}.jpg`, { type: f.type || 'image/jpeg' }));
     thanksScreen(rec);
   },
@@ -2046,7 +2128,14 @@ const FORMS = {
       try {
         const files = await Promise.all(pending.files.slice(0, 3).map(async f => { const b = await shrinkImage(f); return { type: b.type || f.type || 'image/jpeg', data: await toB64(b) }; }));
         const { receiptIds, ...pub } = rec;
-        const j = await api({ action: 'collect', key: adminPw(), rec: { ...pub, id: d.id, pledgeId: fd.pledgeId || '', by: rec.collectedBy || 'Committee (website)' }, files });
+        const body = { action: 'collect', key: adminPw(), rec: { ...pub, id: d.id, pledgeId: fd.pledgeId || '', by: rec.collectedBy || 'Committee (website)' }, files };
+        let j;
+        try { j = await api(body); }
+        catch (e) {
+          if (e.message !== 'duplicate-ref') throw e;
+          if (!confirm(`UPI / UTR ${rec.ref} is already recorded in the Google Sheet. Save this collection anyway?`)) { if (btn) { btn.disabled = false; btn.textContent = 'Save'; } return; }
+          j = await api({ ...body, force: true });
+        }
         try { localStorage.setItem(ONL_KEY, JSON.stringify(j.summary)); } catch {} applyOnline(j.summary);
         (ONL.coll ||= []).push({ ...pub, id: d.id, files: [], by: rec.collectedBy || 'Committee (website)', note: rec.notes });
         toSheet = true; msg = 'Saved to the Google Sheet 🙏 the website total is updated';
@@ -2396,6 +2485,8 @@ const ACTIONS = {
   },
   delSeva: ds => { S.sevas = S.sevas.filter(v => v.id !== ds.seva); save(); closeModal(); render(); },
   chooseSeva: ds => sevaChoiceForm(ds.seva),
+  honourAll: () => honourAllForm(),
+  honourFix: () => { const st = S.settings; openWA(st.auditPhone, `🙏 Correction for the temple honour roll — ${st.temple}\n\nName: \nTower & flat: \nCorrect amount: ₹\nWhat is wrong: \n\n(Please attach the receipt or UPI screenshot if you have it.) Har Har Mahadev`); },
   shareSevas: () => {
     const open = S.sevas.map(x => [x, sevaVal(x)]).filter(([, v]) => v.open);
     const line = ([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`;
@@ -2566,6 +2657,7 @@ document.addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.filter) { UI.col[el.dataset.filter] = el.value; updateColList(); }
   if (el.closest && el.closest('form[data-form=selfDonate]')) { if (el.name === 'amount') { document.querySelectorAll('#modal-body .chip[data-v]').forEach(c => c.classList.toggle('on', c.dataset.v === el.value)); } updatePayBox(); saveDraft(); }
+  if (el.matches && el.matches('[data-honour]')) { const q = el.value.trim().toLowerCase().replace(/[\s-]+/g, ''); const l = $('#honour-list'); if (l) l.innerHTML = honourRoll().map((x, i) => ({ x, i })).filter(({ x }) => !q || (x.donor + x.note).toLowerCase().replace(/[\s-]+/g, '').includes(q)).map(({ x, i }) => honourRow(x, i)).join('') || '<li class="muted">No match. Use “Report a correction” and the committee will add you.</li>'; }
   if (el.dataset.files === 'q') { FILES.q = el.value; const l = $('#files-list'); if (l) l.innerHTML = filesList(); }
   if (el.dataset.lg === 'q') { LG.q = el.value; const l = $('#lg-list'); if (l) l.innerHTML = ledgerList(); }
 });

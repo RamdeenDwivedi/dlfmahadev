@@ -452,3 +452,45 @@ dialog::backdrop { background: rgba(20, 12, 4, .55); }
 .seva-prog { display: grid; gap: 4px; min-width: 150px; }
 .seva-banner { margin-bottom: 14px; }
 label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
+.hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
+
+/* ---------- Catchy seva presentation ---------- */
+.spotlight { position: relative; overflow: hidden; color: #fff8ec; border: 0;
+  background: linear-gradient(120deg, #5b1a1e, #8a2a1c 45%, #b8561d 75%, #5b1a1e); background-size: 300% 300%; animation: spotBg 14s ease infinite; }
+.spotlight::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(600px 160px at var(--sx, 20%) 0%, rgba(255, 215, 120, .28), transparent 70%); animation: spotShine 6s ease-in-out infinite alternate; }
+.spotlight h2 { color: #fff; margin: 6px 0 4px; font-size: 1.35rem; }
+.spotlight p { margin: 0; color: #f6dfc0; }
+.spot-top { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; position: relative; z-index: 1; }
+.spot-flag { display: inline-flex; align-items: center; gap: 8px; font-size: .74rem; letter-spacing: .12em; font-weight: 700; color: #ffd76a; }
+.live-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff5a3c; box-shadow: 0 0 0 0 rgba(255, 90, 60, .7); animation: livePulse 1.6s infinite; }
+.spot-clock { background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 215, 120, .45); border-radius: 14px; padding: 10px 16px; text-align: center; display: grid; min-width: 170px; }
+.spot-clock span { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: #f6dfc0; }
+.spot-clock b { font-size: 1.6rem; font-variant-numeric: tabular-nums; color: #ffd76a; }
+.spot-clock small { color: #f6dfc0; }
+.spot-clock.mini { float: right; margin: 0 0 6px 12px; padding: 6px 12px; min-width: 0; background: rgba(91, 26, 30, .9); }
+.spot-clock.mini b { font-size: 1.15rem; }
+.spot-track { overflow: hidden; margin: 14px -4px 12px; mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); position: relative; z-index: 1; }
+.spot-belt { display: flex; gap: 10px; width: max-content; animation: belt 42s linear infinite; }
+.spot-track:hover .spot-belt, .spot-track:focus-within .spot-belt { animation-play-state: paused; }
+.spot-chip { white-space: nowrap; border: 1px solid rgba(255, 215, 120, .55); background: rgba(255, 255, 255, .1); color: #fff8ec; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .9rem; cursor: pointer; }
+.spot-chip:hover { background: rgba(255, 215, 120, .25); }
+.spot-chip b { color: #ffd76a; }
+.spot-bar { display: grid; gap: 4px; margin-bottom: 12px; position: relative; z-index: 1; }
+.spot-bar .pbar { background: rgba(255, 255, 255, .18); }
+.spot-bar .pbar > span { background: linear-gradient(90deg, #ffd76a, #ff9d3c); }
+.spot-bar small { color: #f6dfc0; }
+.spotlight .row-actions { position: relative; z-index: 1; }
+.btn.glow { animation: glow 2.4s ease-in-out infinite; }
+.glow-box { animation: glowBox 3s ease-in-out infinite; border: 1px solid #e8a33d; }
+.badge.hot { background: #c62828; color: #fff; }
+.badge.pulse { animation: pulse 1.8s ease-in-out infinite; }
+@keyframes spotBg { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes spotShine { from { --sx: 15%; opacity: .7; } to { --sx: 85%; opacity: 1; } }
+@keyframes livePulse { 0% { box-shadow: 0 0 0 0 rgba(255, 90, 60, .7); } 70% { box-shadow: 0 0 0 10px rgba(255, 90, 60, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 90, 60, 0); } }
+@keyframes belt { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(232, 163, 61, .0); } 50% { box-shadow: 0 0 0 6px rgba(232, 163, 61, .35); } }
+@keyframes glowBox { 0%, 100% { box-shadow: 0 0 0 0 rgba(232, 163, 61, .0); } 50% { box-shadow: 0 0 18px 2px rgba(232, 163, 61, .45); } }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@property --sx { syntax: '<percentage>'; inherits: false; initial-value: 20%; }
+@media (prefers-reduced-motion: reduce) { .spotlight, .spotlight::after, .spot-belt, .btn.glow, .glow-box, .badge.pulse, .live-dot { animation: none !important; } .spot-belt { flex-wrap: wrap; width: auto; } }
