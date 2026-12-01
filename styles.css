@@ -449,3 +449,6 @@ dialog::backdrop { background: rgba(20, 12, 4, .55); }
 .shot-amt { font-size: 1.15rem; font-weight: 700; }
 .shot-big { max-height: 60vh; overflow: auto; background: var(--surface-2); border-radius: 10px; text-align: center; }
 .shot-big img { max-width: 100%; height: auto; display: inline-block; }
+.seva-prog { display: grid; gap: 4px; min-width: 150px; }
+.seva-banner { margin-bottom: 14px; }
+label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
