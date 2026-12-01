@@ -908,7 +908,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'donateAmt', 'copySevaLink', 'sevaPick', 'toggleQr']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'donateAmt', 'copySevaLink', 'sevaPick', 'toggleQr', 'printReceipt', 'askReceipt']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -941,7 +941,10 @@ function renderHeader() {
   document.title = `${st.temple} Seva Drive`;
 }
 function render() {
-  if (!tabOk(tab)) tab = 'dashboard';
+  const rm = location.hash.match(/^#receipt=([0-9a-f]{32,40})$/);
+  if (rm) { if (RC.token !== rm[1]) { RC.token = rm[1]; RC.data = null; RC.err = ''; } tab = 'receipt'; }
+  else if (tab === 'receipt') tab = 'dashboard';
+  if (!tabOk(tab) && tab !== 'receipt') tab = 'dashboard';
   renderHeader();
   const main = $('#main');
   main.innerHTML = RENDER[tab]() + viewFooter();
@@ -954,7 +957,7 @@ function render() {
 }
 function viewFooter() {
   return `<footer class="view-foot">${ADMIN ? `You are in the <b>admin view</b> on this phone. <button class="btn sm" data-act="adminLogout">Switch to public view</button>`
-    : `Har Har Mahadev 🙏 · Questions? WhatsApp ${esc(S.settings.auditName)} · ${esc(fmtPhone(S.settings.auditPhone))} · <button class="link small" data-act="adminLogin">Committee login</button>`}</footer>`;
+    : `Har Har Mahadev 🙏 · Questions? WhatsApp ${esc(S.settings.auditName)} · ${esc(fmtPhone(S.settings.auditPhone))} · <button class="link small" data-act="askReceipt">Get my receipt</button> · <button class="link small" data-act="adminLogin">Committee login</button>`}</footer>`;
 }
 function go(t) { if (!tabOk(t)) t = 'dashboard'; tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo({ top: 0 }); }
 
@@ -1370,6 +1373,7 @@ function donateCard() {
           <button class="btn primary big-cta" data-act="selfDonate">🙏 Donate now</button>
           <button class="btn" data-act="selfDonate">🧾 Already paid? Send receipt</button>
           <button class="btn wa" data-act="shareAudit">💬 WhatsApp ${esc(st.auditName)}</button>
+          <button class="btn ghost" data-act="askReceipt">🧾 Get my receipt</button>
         </div>
       </div>
     </div>
@@ -1477,6 +1481,7 @@ RENDER.collections = () => {
     <button class="btn ghost" data-act="exportCSV">⬇ Export CSV</button>
   </div>
   <section class="card"><div class="card-h"><h2>Day-wise summary</h2><span class="muted small">Tap a day to filter the list</span></div>${daySummary()}</section>
+  ${receiptsSection()}
   ${shotsSection()}
   ${onlineSection()}
   ${sheetCollections()}
@@ -1748,6 +1753,105 @@ async function svUpdate(body, okMsg) {
   try { const j = await api({ action: 'sevaUpdate', key: adminPw(), by: 'Committee (website)', ...body }); if (j.summary) { try { localStorage.setItem(ONL_KEY, JSON.stringify(j.summary)); } catch {} applyOnline(j.summary); }
     SV.list = null; loadSevaList(true); loadSevaStatus(); closeModal(); render(); toast(okMsg); }
   catch (e) { toast(e.message === 'duplicate-ref' ? 'That UTR is already recorded for a seva payment' : 'Could not update the Google Sheet'); }
+}
+/* ---------- Donation receipts ---------- */
+const ORG = { name: 'WHAOWA Cultural Fund Association', fund: 'Narmadeshwar Mahadev Temple Construction Fund', addr: 'DLF Woodland Heights, Jigani, Bengaluru, Karnataka',
+  upi: 'Vyapar.169022715523@hdfcbank (HDFC Bank)' };
+function inWords(n) {
+  n = Math.round(+n || 0); if (!n) return 'Zero';
+  const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const t = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const two = x => x < 20 ? a[x] : t[Math.floor(x / 10)] + (x % 10 ? ' ' + a[x % 10] : '');
+  const three = x => (x >= 100 ? a[Math.floor(x / 100)] + ' Hundred' + (x % 100 ? ' ' : '') : '') + (x % 100 ? two(x % 100) : '');
+  const parts = [[1e7, 'Crore'], [1e5, 'Lakh'], [1e3, 'Thousand']]; let out = [], r = n;
+  parts.forEach(([v, w]) => { if (r >= v) { out.push(three(Math.floor(r / v)) + ' ' + w); r %= v; } });
+  if (r) out.push(three(r));
+  return out.join(' ');
+}
+const RC = { token: '', data: null, err: '', busy: false, list: null, issued: {} };
+function receiptDoc(r) {
+  return `<article class="receipt-doc" aria-label="Donation receipt ${esc(r.no)}">
+    <header class="rc-head"><div class="rc-om">🔱</div><div><div class="rc-org">${esc(ORG.name)}</div><div class="rc-fund">${esc(ORG.fund)}</div><div class="rc-addr">${esc(ORG.addr)}</div></div>
+      <div class="rc-title">DONATION RECEIPT<small>Acknowledgement · for reference only</small></div></header>
+    <div class="rc-meta"><div><span>Receipt no.</span><b>${esc(r.no)}</b></div><div><span>Date of issue</span><b>${fmtLong(r.issued)}</b></div><div><span>Date of payment</span><b>${fmtLong(r.date)}</b></div></div>
+    <table class="rc-table"><tbody>
+      <tr><th>Received with thanks from</th><td><b>${esc(r.name)}</b></td></tr>
+      <tr><th>Tower / flat</th><td>${esc(r.tower)} · ${esc(r.flat)}, DLF Woodland Heights</td></tr>
+      <tr><th>Registered mobile</th><td>${esc(r.phone)}</td></tr>
+      <tr><th>Amount</th><td><b class="rc-amt">${inr(r.amount)}</b><div class="rc-words">Rupees ${esc(inWords(r.amount))} only</div></td></tr>
+      <tr><th>Payment mode</th><td>${esc(r.mode)}${r.ref ? ` · Ref / UTR ${esc(r.ref)}` : ''}</td></tr>
+      <tr><th>Paid to</th><td>${esc(r.mode === 'Cash' ? 'Temple Committee (cash, deposited to the association account)' : ORG.upi)}</td></tr>
+      <tr><th>Purpose</th><td>${esc(r.purpose)}</td></tr>
+    </tbody></table>
+    <div class="rc-note"><b>Important:</b> ${esc(ORG.name)} is yet to obtain registration under Section 80G of the Income Tax Act, 1961. This receipt is an acknowledgement of your contribution for your reference only and <b>cannot be used to claim any tax deduction or exemption</b>.</div>
+    <footer class="rc-foot"><div>This is a computer-generated receipt and does not require a signature. Verified by the Temple Committee · receipt ${esc(r.no)}.</div><div class="rc-sign">For ${esc(ORG.name)}<br><b>Temple Committee</b></div></footer>
+    <div class="rc-bless">Har Har Mahadev 🙏 Thank you for your seva towards Narmadeshwar Mahadev's home.</div>
+  </article>`;
+}
+RENDER.receipt = () => {
+  const st = S.settings;
+  if (RC.data) return `<section class="card rc-wrap">${receiptDoc(RC.data)}
+    <div class="row-actions rc-actions"><button class="btn primary" data-act="printReceipt">⬇ Download PDF / Print</button><a class="btn" href="#dashboard">← Back to the website</a></div>
+    <p class="small muted rc-actions">On a phone: tap Download, then choose “Save as PDF”.</p></section>`;
+  return `<section class="card" style="max-width:520px;margin:0 auto">
+    <h2>🧾 Your donation receipt</h2>
+    <p class="hint" style="margin-top:0">For your security, confirm two details before the receipt opens.</p>
+    ${RC.err ? `<div class="callout warn">${esc(RC.err)}</div>` : ''}
+    <form class="form" data-form="receiptOpen" style="padding:0">
+      <div class="grid2"><label>Last 4 digits of your mobile<input name="last4" inputmode="numeric" maxlength="4" pattern="\\d{4}" required autocomplete="off"></label>
+        <label>Your flat number<input name="flat" inputmode="numeric" maxlength="6" required placeholder="e.g. 082"></label></div>
+      <div class="actions"><button class="btn primary">Open my receipt</button></div></form>
+    <p class="small muted">Problem opening it? WhatsApp ${esc(st.auditName)} · ${esc(fmtPhone(st.auditPhone))}.</p></section>`;
+};
+function receiptRequestForm() {
+  const d = draftGet();
+  openModal(`<form class="form" data-form="receiptAsk"><h3>🧾 Get my donation receipt</h3>
+    <p class="hint" style="margin-top:0">Receipts are issued for payments the temple committee has confirmed. We will send a secure receipt link to <b>your WhatsApp number</b>.</p>
+    <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+    <div class="grid2"><label class="span2">Your name<input name="name" value="${esc(d.donor || '')}" autocomplete="name"></label>
+      <label>Mobile (WhatsApp) used for the donation<input name="phone" type="tel" inputmode="tel" required value="${esc(d.phone || '')}"></label>
+      <label>Flat no.<input name="flat" required inputmode="numeric" value="${esc(d.flat || '')}"></label></div>
+    <p class="small muted">Not under 80G: the receipt is for your reference only and cannot be used for tax deduction.</p>
+    <div class="actions"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary">Request receipt</button></div></form>`);
+}
+// Admin: confirmed payments that can get a receipt
+function receiptCandidates() {
+  const out = [];
+  (ONL.items || []).filter(x => x.status === 'Added').forEach(x => out.push({ source: 'Submission', id: x.id, payIndex: 0, date: x.date, name: x.donor, flat: `${x.tower} ${x.flat}`, phone: x.phone, amount: x.amount, what: 'Resident form' }));
+  (ONL.coll || []).forEach(x => { const p = x.pledgeId ? S.pledges.find(q => q.id === x.pledgeId) : null; out.push({ source: 'Collection', id: x.id, payIndex: 0, date: x.date, name: x.donor, flat: `${x.tower || ''} ${x.flat || ''}`.trim(), phone: x.phone || (p && p.phone) || '', amount: x.amount, what: x.pledgeId ? 'Pledge payment' : 'Collection' }); });
+  (SV.list || []).filter(b => b.status !== 'Cancelled').forEach(b => (b.payments || []).forEach((p, i) => out.push({ source: 'Seva', id: b.id, payIndex: i, date: p.date, name: b.name, flat: `${b.tower} ${b.flat}`, phone: b.phone, amount: +p.amount, what: `Seva · ${b.seva}` })));
+  return out;
+}
+function loadReceipts(force) {
+  if (!sheetOn() || RC.busy || (RC.list && !force)) return; RC.busy = true;
+  api({ action: 'receiptList', key: adminPw() }).then(j => { RC.list = j; RC.lerr = ''; }).catch(e => { RC.lerr = e.message === 'unknown action' ? 'update' : 'net'; })
+    .finally(() => { RC.busy = false; if (tab === 'collections' && !document.querySelector('dialog[open]')) render(); });
+}
+const rcLink = t => `${SITE_URL}#receipt=${t}`;
+function receiptsSection() {
+  if (!sheetOn()) return '';
+  loadReceipts(); loadSevaList();
+  const head = `<div class="card-h"><h2>🧾 Donation receipts</h2><button class="btn sm" data-act="reloadReceipts">↻</button></div>`;
+  if (RC.lerr === 'update') return `<section class="card">${head}<div class="callout warn">Deploy the new Apps Script version to turn on receipts.</div></section>`;
+  if (!RC.list) return `<section class="card">${head}${empty('Loading…')}</section>`;
+  const issued = RC.list.receipts.filter(r => r.status === 'Issued'), key = c => `${c.source}|${c.id}|${c.payIndex + 1}`;
+  const done = new Set(issued.map(r => `${r.source}|${r.sourceId}|${r.payNo}`));
+  const todo = receiptCandidates().filter(c => !done.has(key(c)) && c.amount > 0);
+  const reqs = RC.list.requests.filter(r => r.status === 'New');
+  const send = (phone, no, token, name) => `https://api.whatsapp.com/send?phone=91${String(phone).replace(/\D/g, '').slice(-10)}&text=${encodeURIComponent(`Har Har Mahadev 🙏 ${name} ji, thank you for your seva towards the Narmadeshwar Mahadev Temple.\nYour donation receipt ${no} is ready:\n${rcLink(token)}\nTo open it, enter the last 4 digits of this mobile number and your flat number.\n(Not an 80G receipt; for your reference only.)\n— ${S.settings.auditName}, Temple Committee`)}`;
+  return `<section class="card">${head}
+    <p class="hint">Receipts are only possible for <b>confirmed</b> payments. Each link opens only after the donor enters the last 4 digits of their mobile and their flat number; every open is logged.</p>
+    ${reqs.length ? `<h3 style="margin:10px 0 6px">📩 Receipt requests (${reqs.length})</h3><div class="rem-list compact">${reqs.map(r => { const m = todo.concat(issued.map(i => ({ ...i, issued: true }))).filter(c => String(c.phone).slice(-10) === String(r.phone).slice(-10)); return `<div class="rem"><div><div class="who">${esc(r.name || '—')} · ${esc(fmtPhone(r.phone))} · flat ${esc(r.flat)}</div><div class="meta">${fmtD(r.at.slice(0, 10))} · ${m.length ? `${m.length} matching payment${m.length > 1 ? 's' : ''} below` : '<b>no confirmed payment with this number yet</b>'}</div></div>
+      <div class="row-actions"><button class="btn sm ghost" data-act="rcReqDone" data-phone="${esc(r.phone)}">Mark handled</button></div></div>`; }).join('')}</div>` : ''}
+    <h3 style="margin:14px 0 6px">Ready to issue (${todo.length})</h3>
+    ${todo.length ? `<div class="rem-list compact">${todo.map(c => `<div class="rem"><div><div class="who">${esc(c.name || '—')} · ${inr(c.amount)}</div><div class="meta">${fmtD(c.date)} · ${esc(c.flat || 'no flat')} · ${c.phone ? esc(fmtPhone(c.phone)) : '<b>no mobile: add it in the sheet</b>'} · ${esc(c.what)}</div></div>
+      <div class="row-actions"><button class="btn sm primary" data-act="rcIssue" data-source="${c.source}" data-id="${esc(c.id)}" data-i="${c.payIndex}" ${c.phone && c.flat ? '' : 'disabled'}>🧾 Issue receipt</button></div></div>`).join('')}</div>` : empty('Every confirmed payment has a receipt 🙏')}
+    <h3 style="margin:14px 0 6px">Issued (${issued.length})</h3>
+    ${issued.length ? `<div class="table-wrap"><table class="rtable"><thead><tr><th>Receipt</th><th>Donor</th><th class="r">Amount</th><th>Opened</th><th></th></tr></thead><tbody>${issued.slice().reverse().map(r => `<tr>
+      <td data-label="Receipt"><b>${esc(r.no)}</b><div class="small muted">${fmtD(r.date)}</div></td><td data-label="Donor">${esc(r.name)}<div class="small muted">${esc(r.flat)} · ${esc(fmtPhone(r.phone))}</div></td>
+      <td class="r" data-label="Amount">${inr(r.amount)}</td><td data-label="Opened">${r.downloads ? `${r.downloads}× · last ${new Date(r.last).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : '<span class="muted">not yet</span>'}${r.fails ? `<div class="small bad-text">${r.fails} wrong attempt${r.fails > 1 ? 's' : ''}${r.fails >= 5 ? ' · locked' : ''}</div>` : ''}</td>
+      <td data-label=""><div class="row-actions"><a class="btn sm wa" href="${send(r.phone, r.no, r.token, r.name)}" target="_blank" rel="noopener">💬 Send</a><button class="btn sm ghost" data-act="rcCancel" data-no="${esc(r.no)}">Cancel</button></div></td></tr>`).join('')}</tbody></table></div>` : empty('No receipts issued yet.')}
+  </section>`;
 }
 RENDER.seva = () => {
   loadSevaStatus.done || (loadSevaStatus(), loadSevaStatus.done = true);
@@ -2247,6 +2351,18 @@ function voteForm(p) {
 }
 
 const FORMS = {
+  async receiptOpen(fd) {
+    const btn = $('#modal-body button.primary') || document.querySelector('form[data-form=receiptOpen] button.primary'); if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
+    try { const j = await api({ action: 'receiptGet', token: RC.token, last4: fd.last4, flat: fd.flat, ua: (navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X)/) || ['web'])[0] }); RC.data = j.receipt; RC.err = ''; }
+    catch (e) { RC.err = { verify: 'Those details do not match this receipt. Please check and try again.', locked: 'Too many wrong attempts. This receipt is locked; please WhatsApp Mr. Ram.', invalid: 'This receipt link is not valid or has been cancelled.', rate: 'Too many tries. Please wait a while and try again.' }[e.message] || 'Could not open the receipt. Please check your connection.'; }
+    render();
+  },
+  async receiptAsk(fd) {
+    const phone = String(fd.phone).replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(phone)) return toast(SUBMIT_ERR.phone);
+    try { await api({ action: 'receiptRequest', phone, flat: fd.flat, name: fd.name, website: fd.website || '' }); closeModal(); toast('Request received 🙏 If we find a confirmed payment, the committee will WhatsApp your receipt link to this number.'); }
+    catch (e) { toast(e.message === 'rate' ? 'You have already requested it. The committee will be in touch.' : 'Could not send the request. Please try again.'); }
+  },
   svPay(fd) { svUpdate({ id: fd.id, op: 'pay', amount: Math.round(+fd.amount), date: fd.date, mode: fd.mode, ref: fd.ref, next: fd.next }, 'Payment recorded 🙏 total updated'); },
   async sevaBook2(fd) {
     const x = findSeva(fd.seva), share = Math.round(+fd.share || 0), how = fd.how;
@@ -2724,6 +2840,18 @@ const ACTIONS = {
   delSeva: ds => { S.sevas = S.sevas.filter(v => v.id !== ds.seva); save(); closeModal(); render(); },
   chooseSeva: ds => sevaChoiceForm(ds.seva, ds.how || ''),
   sevaPick: ds => sevaPickForm(ds.mode),
+  printReceipt: () => { const t = document.title; document.title = `Receipt ${RC.data.no.replace(/\//g, '-')}`; window.print(); setTimeout(() => document.title = t, 1000); },
+  askReceipt: () => receiptRequestForm(),
+  reloadReceipts: () => { RC.list = null; loadReceipts(true); ONL.items = null; loadOnlineList(true); render(); },
+  rcIssue: async (ds, b) => {
+    b.disabled = true; b.textContent = 'Issuing…';
+    try {
+      const j = await api({ action: 'receiptIssue', key: adminPw(), source: ds.source, id: ds.id, payIndex: +ds.i, by: 'Committee (website)' });
+      RC.list = null; loadReceipts(true); toast(`Receipt ${j.no} ${j.existing ? 'already existed' : 'issued'} · tap 💬 Send to WhatsApp it`);
+    } catch (e) { toast({ 'not-paid': 'Not confirmed as paid, so no receipt', 'no-phone': 'Add the donor mobile number in the Google Sheet first', 'no-flat': 'Add the flat number in the Google Sheet first' }[e.message] || 'Could not issue the receipt'); b.disabled = false; b.textContent = '🧾 Issue receipt'; }
+  },
+  rcCancel: async ds => { if (!confirm(`Cancel receipt ${ds.no}? Its link will stop working.`)) return; try { await api({ action: 'receiptCancel', key: adminPw(), no: ds.no }); RC.list = null; loadReceipts(true); toast('Receipt cancelled'); } catch (e) { toast('Could not cancel'); } },
+  rcReqDone: async ds => { try { await api({ action: 'requestDone', key: adminPw(), phone: ds.phone, by: 'Committee (website)' }); RC.list = null; loadReceipts(true); } catch (e) { toast('Could not update'); } },
   toggleQr: (ds, b) => { const box = b.closest('.qr-box'); box.classList.toggle('qr-open'); b.textContent = box.classList.contains('qr-open') ? 'Hide QR' : '▦ Show QR to scan from another phone'; },
   copySevaLink: () => copyText(SITE_URL + '#seva'),
   donateAmt: ds => { selfDonateForm(); ACTIONS.setAmt({ v: ds.v }); },
@@ -2959,7 +3087,7 @@ document.addEventListener('paste', e => {
 document.addEventListener('keydown', e => {
   if (UI.lb && modal().open && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) ACTIONS.lbNav({ d: e.key === 'ArrowRight' ? 1 : -1 });
 });
-window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'admin') return ADMIN ? go('collections') : adminLoginForm(); if (tabOk(h) && h !== tab) { tab = h; render(); } });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (/^receipt=/.test(h) || tab === 'receipt') return render(); if (h === 'admin') return ADMIN ? go('collections') : adminLoginForm(); if (tabOk(h) && h !== tab) { tab = h; render(); } });
 if (location.hash === '#admin' && !ADMIN) setTimeout(adminLoginForm, 0);
 
 loadOnline(); loadSevaStatus(); setInterval(() => { loadSevaStatus(); loadOnline(); if (ADMIN && ONLINE_URL && !document.querySelector('dialog[open]')) loadOnlineList(true); }, 5 * 60000);
