@@ -1689,7 +1689,7 @@ function sevaContact() {
     <div class="row-actions" style="justify-content:flex-start;margin-top:8px">
       <a class="btn sm wa" href="https://api.whatsapp.com/send?phone=${wa}&text=${msg}" target="_blank" rel="noopener">💬 WhatsApp ${esc(st.auditName)}</a>
       <a class="btn sm" href="tel:+${wa}">📞 Call ${esc(fmtPhone(st.auditPhone))}</a>
-      <a class="btn sm" href="${SITE_URL}#seva" target="_blank" rel="noopener">🌐 ${SITE_URL.replace(/^https:\/\//, '').replace(/\/$/, '')}</a>
+      <a class="btn sm" href="${SITE_URL}#seva" target="_blank" rel="noopener">🌐 Open seva page</a>
     </div></div>`;
 }
 function sevaChips(x) {
