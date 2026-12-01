@@ -908,7 +908,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'donateAmt', 'copySevaLink', 'sevaPick']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'donateAmt', 'copySevaLink', 'sevaPick', 'toggleQr']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -930,7 +930,7 @@ let tab = tabOk(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard';
 
 function renderHeader() {
   const st = S.settings, T = totals();
-  $('#brand-title').textContent = `${st.temple} — Seva Drive`;
+  $('#brand-title').textContent = `${st.temple} · Seva Drive`;
   $('#brand-sub').textContent = `ॐ नमः शिवाय · ${st.society}${st.homes ? ` · ${st.homes} homes` : ''} · Prana Pratishtha ${fmtLong(st.deadline)}`;
   $('#top-progress').innerHTML = `<div><b>${lakh(T.achieved)}</b> of ${lakh(st.target)} · ${T.pct.toFixed(1)}% · <b>${T.daysLeft}</b> days left</div>
     <div class="pbar"><span class="seg-open" style="width:${pctOf(st.opening, st.target)}%"></span><span class="seg-col" style="width:${pctOf(T.collected, st.target)}%"></span></div>`;
@@ -961,6 +961,8 @@ function go(t) { if (!tabOk(t)) t = 'dashboard'; tab = t; history.replaceState(n
 /* ---------- Dashboard ---------- */
 RENDER.dashboard = () => {
   const st = S.settings, T = totals(), t = today();
+  loadLedger();
+  const famN = Math.max(households(), honourRoll().length - HONOUR_SPECIAL.length);
   const last7 = sumRange(addDays(t, -6), t), avg7 = last7 / 7;
   const projected = T.achieved + avg7 * Math.max(0, T.daysLeft - 1);
   const weekAmt = sumRange(mondayOf(t), t);
@@ -975,9 +977,7 @@ RENDER.dashboard = () => {
   return `
   ${driveAlert()}
   ${donateCard()}
-  ${newsCard()}
-  ${sevaSpotlight()}
-  <section class="card">
+  <section class="card hero-card">
     <div class="hero-top">
       <div><div class="eyebrow">Achieved so far</div><div class="big">${lakh(T.achieved)} <span class="of">of ${lakh(st.target)}</span></div></div>
       <div class="hero-pct">${T.pct.toFixed(1)}%</div>
@@ -992,23 +992,27 @@ RENDER.dashboard = () => {
     </div>
     <div class="hero-stats">
       <div><b>${T.daysLeft}</b><span>days left · deadline ${fmtD(st.deadline)}</span></div>
-      <div><b>${inr(T.perDay)}</b><span>needed per day</span></div>
+      <div class="admin-only"><b>${inr(T.perDay)}</b><span>needed per day</span></div>
+      <div class="good-stat"><b>${famN}</b><span>families have already given 🙏</span></div>
       <div class="admin-only"><b>${inr(T.remaining / Math.max(1, st.towers.length))}</b><span>remaining per tower (avg of ${st.towers.length})</span></div>
       <div><b>${Math.ceil(T.remaining / Math.max(1, st.minDonation))}</b><span>families at ${inr(st.minDonation)} to close the gap</span></div>
     </div>
-    ${callout}
+    ${ADMIN ? callout : ''}
   </section>
+  ${newsCard()}
+  ${sevaSpotlight()}
 
   <section class="kpis">
-    ${kpi('Today', inr(T.todayAmt), `${T.todayCount} donor${T.todayCount === 1 ? '' : 's'}`)}
-    ${kpi('This week', inr(weekAmt), `since ${fmtD(mondayOf(t))}`)}
-    ${kpi('Homes contributed', `${households()}${st.homes ? `<span class="muted" style="font-size:.9rem"> / ${st.homes}</span>` : ''}`, st.homes ? `${pctOf(households(), st.homes).toFixed(1)}% of homes · avg ${inr(avg)}` : `avg ${inr(avg)}`)}
-    ${kpi('Pledged, still due', inr(T.pledgedPending), `${T.pendingCount} famil${T.pendingCount === 1 ? 'y' : 'ies'}${T.openCount ? ` · ${T.openCount} amount not given` : ''}`)}
+    ${ADMIN ? kpi('Today', inr(T.todayAmt), `${T.todayCount} donor${T.todayCount === 1 ? '' : 's'}`) : ''}
+    ${ADMIN ? kpi('This week', inr(weekAmt), `since ${fmtD(mondayOf(t))}`) : ''}
+    ${kpi('Families who have given', `${famN}${st.homes ? `<span class="muted" style="font-size:.9rem"> / ${st.homes} homes</span>` : ''}`, st.homes ? `${pctOf(famN, st.homes).toFixed(0)}% of our society · join them 🙏` : '')}
+    ${(k => kpi('Sevas reserved', `${k.items - (k.items - k.full)} / ${k.items}`, `${lakh(k.bookedValue)} of ${lakh(k.value)} booked`))(sevaStats())}
+    ${ADMIN ? kpi('Pledged, still due', inr(T.pledgedPending), `${T.pendingCount} famil${T.pendingCount === 1 ? 'y' : 'ies'}${T.openCount ? ` · ${T.openCount} amount not given` : ''}`) : kpi('Promised by families', `${T.pendingCount}`, 'families will give after salary day 🙏')}
     ${ADMIN ? (c => kpi('Cash collected', inr(c.total), c.inHand ? `${inr(c.inHand)} still in hand` : 'all deposited', c.inHand ? 'warn' : ''))(cashStats()) : ''}
     ${ADMIN ? kpi('Reminders due', due.length, 'today or overdue', due.length ? 'warn' : '') : ''}
   </section>
 
-  <section class="card">
+  <section class="card admin-only">
     <div class="card-h"><h2>Day-wise collections</h2><span class="muted small">Dashed line = amount needed per day to hit the target</span></div>
     <div class="chart-scroll">${dailyChart()}</div>${spanNote()}
   </section>
@@ -1350,7 +1354,7 @@ function donateCard() {
   return `<section class="card donate" id="donate">
     <div class="donate-grid">
       <div class="qr-box">
-        ${qrOk ? `<img src="assets/upi-qr.png" alt="UPI QR code for ${esc(st.upi)}" width="200" height="200">` : ''}
+        ${qrOk ? `<img class="qr-img" src="assets/upi-qr.png" alt="UPI QR code for ${esc(st.upi)}" width="200" height="200"><button type="button" class="btn sm mobile-only qr-show" data-act="toggleQr">▦ Show QR to scan from another phone</button>` : ''}
         <div class="upi-id"><span>${esc(st.upi)}</span> <button class="btn sm" data-act="copyUpi">Copy</button></div>
         <div class="small muted">HDFC Bank · GPay · PhonePe · Paytm · Cards</div>
       </div>
@@ -2720,6 +2724,7 @@ const ACTIONS = {
   delSeva: ds => { S.sevas = S.sevas.filter(v => v.id !== ds.seva); save(); closeModal(); render(); },
   chooseSeva: ds => sevaChoiceForm(ds.seva, ds.how || ''),
   sevaPick: ds => sevaPickForm(ds.mode),
+  toggleQr: (ds, b) => { const box = b.closest('.qr-box'); box.classList.toggle('qr-open'); b.textContent = box.classList.contains('qr-open') ? 'Hide QR' : '▦ Show QR to scan from another phone'; },
   copySevaLink: () => copyText(SITE_URL + '#seva'),
   donateAmt: ds => { selfDonateForm(); ACTIONS.setAmt({ v: ds.v }); },
   svQuick: ds => { const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return; f.paidNow.value = ds.v; updateSevaForm(); },
