@@ -121,7 +121,7 @@ const EVIDENCE = [
 const DEFAULT_SEVAS = [
   ['seva0', 'Garbhagriha (sanctum)', 500000, 1], ['seva1', 'Electricity, water & ground works', 500000, 1], ['seva2', 'Shikhara & Kalash', 250000, 1],
   ['seva3', 'Stone pillar', 125000, 4], ['seva5', 'Mandap floor & Pradakshina', 100000, 1], ['seva7', 'Main temple door', 100000, 1],
-  ['seva6', 'Dwarapalaka (door guardians)', 50000, 1], ['seva8', 'Temple bells (Ghanta)', 51000, 1], ['seva9', 'Dhwaja & Trishul', 51000, 1],
+  ['seva6', 'Deepa Stambh & Akhand Jyoti (temple lamp)', 50000, 1], ['seva8', 'Temple bells (Ghanta)', 51000, 1], ['seva9', 'Dhwaja & Trishul', 51000, 1],
 ].map(([id, name, amount, slots]) => ({ id, name, amount, slots, bookings: [] }));
 // Prana Pratishtha Mahotsav (15 Dec 2026) event sevas, ₹1 lakh each (added 2 Dec 2026)
 const EVENT_SEVAS = [
@@ -186,7 +186,7 @@ function defaults() {
     donations: SEED_DONATIONS.map(d => ({ ...d })), pledges: SEED_PLEDGES.map(p => ({ ...p })), volunteers: [], drives: [], polls: defaultPolls(),
     weekPlans: {}, dayProofs: [], presentation: { photos: [], videoFileId: null },
     sevas: DEFAULT_SEVAS.map(s => ({ ...s, bookings: s.id === 'seva8' ? [{ id: 'b-gupt-ghanta', name: 'Gupt Daan 🙏', tower: '', flat: '', pledgeId: 'gupt-150k' }] : [] })), idols: DEFAULT_IDOLS.map(x => ({ ...x })),
-    coverage: { ...VISITED_DONE, ...VISITED_PART }, meta: { version: 18 },
+    coverage: { ...VISITED_DONE, ...VISITED_PART }, meta: { version: 19 },
   };
 }
 // Real figures from the fundraising deck / all-in-one brief: ₹10.50 L achieved incl. the first 3 days (₹42,306).
@@ -264,7 +264,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 18;
+const SEED_VERSION = 19;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -285,6 +285,7 @@ function migrateSeeds(s) {
     if (g && !g.bookings.some(b => b.pledgeId === 'gupt-150k')) g.bookings.push({ id: 'b-gupt-ghanta', name: 'Gupt Daan 🙏', tower: '', flat: '', pledgeId: 'gupt-150k' });
     const n = (s.idols || []).find(x => x.name === 'Nandi Ji'); if (n) Object.assign(n, { sponsor: 'Gupt Daan 🙏', note: 'Black stone murti & Pratishtha · committed, due by 10 Jan' });
   }
+  if ((s.meta?.version || 1) < 19) (s.sevas || []).forEach(x => { if (x.id === 'seva6' && /Dwarapalaka/i.test(x.name)) x.name = 'Deepa Stambh & Akhand Jyoti (temple lamp)'; });
   if ((s.meta?.version || 1) < 18) (s.idols || []).forEach(x => { if ((x.name === 'Kartik Ji' || x.name === 'Mata Parvati') && x.amount === 100000) x.amount = 50000; });
   if ((s.meta?.version || 1) < 17) { s.sevas ||= []; EVENT_SEVAS.forEach(e => { if (!s.sevas.some(x => x.id === e.id)) s.sevas.push({ ...e, bookings: [] }); }); }
   if ((s.meta?.version || 1) < 16) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE, ...VISITED_PART };
@@ -672,10 +673,24 @@ function sevaStats() {
   return { slots, booked, value, bookedValue, full: V.filter(v => !v.open).length, items: sv.length };
 }
 function sevaBanner() {
-  const st = S.settings;
-  return sevaOpen() ? `<div class="callout warn seva-banner glow-box"><div class="spot-clock mini"><span>Closes in</span><b data-countdown>${sevaCountdown()}</b></div><b>⏳ Seva booking ${sevaDaysLeft() ? `closes in ${sevaDaysLeft()} day${sevaDaysLeft() === 1 ? '' : 's'}, on ${fmtD(SEVA_FREEZE)}` : 'closes today'} · first come, first served · limited period.</b><br>
-      Bigger sevas can be <b>shared in parts of ₹1 L, ₹2 L, ₹3 L or ₹4 L</b> and paid in instalments, not all at once. Choose your seva below, or reach out to <b>${esc(st.auditName)} · ${esc(fmtPhone(st.auditPhone))}</b> for any clarification.</div>`
-    : `<div class="callout info"><b>Seva booking closed on ${fmtD(SEVA_FREEZE)}.</b> Thank you to every sponsor 🙏 For any offering, reach out to ${esc(st.auditName)} · ${esc(fmtPhone(st.auditPhone))}.</div>`;
+  const st = S.settings, ph = String(st.auditPhone).replace(/\D/g, '').slice(-10);
+  if (!sevaOpen()) return `<div class="callout info"><b>Seva booking closed on ${fmtD(SEVA_FREEZE)}.</b> Thank you to every sponsor 🙏 For any offering, reach out to ${esc(st.auditName)} · ${esc(fmtPhone(st.auditPhone))}.</div>`;
+  const msg = encodeURIComponent(`Har Har Mahadev 🙏 I would like to know more about sponsoring a seva for ${st.temple}.`);
+  return `<section class="seva-hero">
+    <div class="sh-main">
+      <div class="spot-flag"><span class="live-dot"></span> LIMITED PERIOD</div>
+      <h2>Choose your seva before ${fmtD(SEVA_FREEZE)}</h2>
+      <div class="sh-points">
+        <span><i>🙏</i><b>First come,</b> first served</span>
+        <span><i>🧩</i><b>Share a seva</b> in parts of ₹1–4 L</span>
+        <span><i>🗓️</i><b>Pay in instalments,</b> not all at once</span>
+      </div>
+    </div>
+    <div class="sh-side">
+      <div class="spot-clock"><span>Booking closes in</span><b data-countdown>${sevaCountdown()}</b><small>${fmtD(SEVA_FREEZE)}</small></div>
+      <a class="btn wa" href="https://api.whatsapp.com/send?phone=91${ph}&text=${msg}" target="_blank" rel="noopener">💬 Ask ${esc(st.auditName)} · ${esc(fmtPhone(st.auditPhone))}</a>
+    </div>
+  </section>`;
 }
 // Countdown to the seva freeze (12 Dec, end of day)
 function sevaCountdown() {

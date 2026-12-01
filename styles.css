@@ -494,3 +494,16 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 @property --sx { syntax: '<percentage>'; inherits: false; initial-value: 20%; }
 @media (prefers-reduced-motion: reduce) { .spotlight, .spotlight::after, .spot-belt, .btn.glow, .glow-box, .badge.pulse, .live-dot { animation: none !important; } .spot-belt { flex-wrap: wrap; width: auto; } }
+
+/* Seva page hero banner */
+.seva-hero { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; padding: 18px 20px; border-radius: 18px; color: #fff8ec;
+  background: linear-gradient(120deg, #5b1a1e, #8a2a1c 50%, #b8561d); background-size: 220% 220%; animation: spotBg 14s ease infinite; box-shadow: 0 8px 24px rgba(91, 26, 30, .25); }
+.seva-hero h2 { margin: 6px 0 12px; color: #fff; font-size: 1.35rem; }
+.sh-points { display: flex; flex-wrap: wrap; gap: 8px; }
+.sh-points span { display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 215, 120, .45); border-radius: 999px; padding: 6px 12px; font-size: .9rem; }
+.sh-points i { font-style: normal; }
+.sh-points b { color: #ffd76a; font-weight: 700; }
+.sh-side { display: grid; gap: 10px; justify-items: stretch; min-width: 220px; }
+.sh-side .btn.wa { background: #fff; justify-content: center; }
+@media (max-width: 640px) { .sh-side { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .seva-hero { animation: none; } }
