@@ -12,7 +12,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sum = a => a.reduce((s, x) => s + (+x || 0), 0);
 const inr = n => '₹' + Math.round(+n || 0).toLocaleString('en-IN');
-const lakh = n => '₹' + ((+n || 0) / 1e5).toFixed(2).replace(/\.?0+$/, '') + ' L';
+const lakh = n => Math.abs(+n || 0) < 1e5 ? inr(n) : '₹' + ((+n || 0) / 1e5).toFixed(2).replace(/\.?0+$/, '') + ' L';   // under ₹1 lakh: show the full amount
 const short = v => v >= 1e5 ? (v / 1e5).toFixed(1).replace(/\.0$/, '') + 'L' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(Math.round(v));
 const pctOf = (a, b) => b > 0 ? Math.max(0, Math.min(100, a / b * 100)) : 0;
 const pad = n => String(n).padStart(2, '0');
