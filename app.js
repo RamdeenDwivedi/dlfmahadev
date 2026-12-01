@@ -104,6 +104,7 @@ const AGENDA = [
   { s: 570, e: 600, t: '9:30 – 10:00', label: 'Questions → contribute or pledge → give receipt' },
 ];
 const VISITED_DONE = Object.fromEntries(['A', 'B', 'C', 'D', 'E', 'L'].map(t => ['Tower ' + t, 100])); // visits completed, 26 Nov 2026
+const VISITED_PART = { 'Tower F': 50, 'Tower S': 20 };   // 2 Dec 2026: F half done, a few flats in S
 const TIERS = [5101, 11001, 15001, 21001, 51001, 100001, 110001, 121001, 131001, 141001, 151001, 200001];
 const ROADMAP = [
   ['Release advances', 'Lock Rajasthan stone dispatch'], ['Site readiness', 'Book crane for the Shilpi team'],
@@ -177,7 +178,7 @@ function defaults() {
     donations: SEED_DONATIONS.map(d => ({ ...d })), pledges: SEED_PLEDGES.map(p => ({ ...p })), volunteers: [], drives: [], polls: defaultPolls(),
     weekPlans: {}, dayProofs: [], presentation: { photos: [], videoFileId: null },
     sevas: DEFAULT_SEVAS.map(s => ({ ...s, bookings: s.id === 'seva8' ? [{ id: 'b-gupt-ghanta', name: 'Gupt Daan 🙏', tower: '', flat: '', pledgeId: 'gupt-150k' }] : [] })), idols: DEFAULT_IDOLS.map(x => ({ ...x })),
-    coverage: { ...VISITED_DONE }, meta: { version: 15 },
+    coverage: { ...VISITED_DONE, ...VISITED_PART }, meta: { version: 16 },
   };
 }
 // Real figures from the fundraising deck / all-in-one brief: ₹10.50 L achieved incl. the first 3 days (₹42,306).
@@ -255,7 +256,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 15;
+const SEED_VERSION = 16;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -276,6 +277,7 @@ function migrateSeeds(s) {
     if (g && !g.bookings.some(b => b.pledgeId === 'gupt-150k')) g.bookings.push({ id: 'b-gupt-ghanta', name: 'Gupt Daan 🙏', tower: '', flat: '', pledgeId: 'gupt-150k' });
     const n = (s.idols || []).find(x => x.name === 'Nandi Ji'); if (n) Object.assign(n, { sponsor: 'Gupt Daan 🙏', note: 'Black stone murti & Pratishtha · committed, due by 10 Jan' });
   }
+  if ((s.meta?.version || 1) < 16) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE, ...VISITED_PART };
   const havP = new Set((s.pledges || []).map(p => p.id));
   SEED_PLEDGES.filter(p => !havP.has(p.id)).forEach(p => (s.pledges ||= []).push({ ...p }));
   if ((s.meta?.version || 1) < 11) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE };
@@ -746,13 +748,14 @@ RENDER.dashboard = () => {
     <section class="card"><div class="card-h"><h2>🪔 Temple seva slots</h2><button class="btn sm" data-act="goto" data-tab="seva">Open →</button></div>${sevaMini()}</section>
   </div>
 
+  <section class="card admin-only">
+    <div class="card-h"><h2>🏢 Tower-wise progress</h2><span class="muted small">Door-to-door coverage, money by tower and what is left to do</span></div>
+    ${towerList()}
+  </section>
+
   <div class="grid-2">
-    <section class="card admin-only">
-      <div class="card-h"><h2>Tower-wise progress</h2><span class="muted small">Bar vs. per-tower share ${inr((st.target - st.opening) / Math.max(1, st.towers.length))}</span></div>
-      ${towerList()}
-    </section>
+    <section class="card"><h2>Payment mix</h2>${paymentMix()}</section>
     <div class="stack">
-      <section class="card"><h2>Payment mix</h2>${paymentMix()}</section>
       <section class="card admin-only"><div class="card-h"><h2>Today's drive</h2><button class="btn sm" data-act="goto" data-tab="volunteers">All drives →</button></div>${todaysDrive()}</section>
       <section class="card admin-only"><div class="card-h"><h2>Reminders due</h2><button class="btn sm" data-act="goto" data-tab="pledges">Open →</button></div>
         ${due.length ? `<div class="rem-list compact">${due.slice(0, 5).map(remCard).join('')}</div>` : empty('No reminders due today 🙏')}
@@ -795,18 +798,37 @@ function dailyChart() {
 }
 
 function towerList() {
-  const st = S.settings, m = towerStats(), cov = S.coverage || {};
-  const share = (st.target - st.opening) / Math.max(1, st.towers.length);
-  const extra = Object.keys(m).filter(t => !st.towers.includes(t) && m[t].amount);
-  return `<div class="towers">${st.towers.map(t => {
-    const s = m[t] || { amount: 0, count: 0 }, c = +cov[t] || 0;
-    return `<div class="tower-row">
-      <button class="tn link" data-act="gotoTower" data-tower="${esc(t)}" title="Show ${esc(t)} collections">${esc(t)}</button>
-      <span class="pbar ${s.amount >= share ? 'good' : ''}"><span style="width:${pctOf(s.amount, share)}%"></span></span>
-      <span class="ta">${s.amount ? inr(s.amount) : '<span class="badge">No entries</span>'}<small>${s.count} donor${s.count === 1 ? '' : 's'}</small></span>
-      <button class="badge ${c >= 100 ? 'good' : c ? 'accent' : ''} cov" data-act="setCoverage" data-tower="${esc(t)}" title="Set % of flats visited">${c ? c + '% visited' : 'Set visited %'}</button>
-    </div>`;
-  }).join('')}</div>${extra.length ? `<p class="hint" style="margin-top:8px">Also: ${extra.map(t => `${esc(t)} ${inr(m[t].amount)}`).join(' · ')} (consolidated entries not tied to one tower)</p>` : ''}`;
+  loadLedger(); loadVisits();
+  const st = S.settings, cov = S.coverage || {}, L = LG.data, V = VS.data;
+  const letter = t => t.replace('Tower ', '');
+  const R = {}; st.towers.forEach(t => R[letter(t)] = { paid: 0, paidN: 0, before: 0, beforeN: 0, follow: 0, revisit: 0 });
+  const at = f => { const m = String(f || '').trim().match(/^([A-Z])\s*-?\s*\d/); return m && R[m[1]] ? R[m[1]] : null; };
+  if (L && !L.error) {
+    L.receipts.forEach(x => { const r = at(x.flat); if (r && /^(Paid|Part)/.test(x.status)) { r.paid += x.paid || 0; r.paidN++; } });
+    L.before.forEach(x => String(x.flat).split(/[,&]/).forEach((f, i) => { const r = at(f); if (r && i === 0) { r.before += x.amount; r.beforeN++; } }));
+  }
+  S.pledges.filter(p => p.status === 'Pending' && !p.gupt).forEach(p => { const r = R[letter(p.tower || '')]; if (r) r.follow++; });
+  if (V) Object.entries(V.towers).forEach(([t, v]) => { const r = R[t]; if (r) r.revisit = Object.values(v.notes || {}).filter(n => /revisit|lock|evening|pending|not avail/i.test(n)).length; });
+  const rows = st.towers.map(t => ({ t, k: letter(t), c: +cov[t] || 0, ...R[letter(t)] }));
+  const done = rows.filter(r => r.c >= 100), part = rows.filter(r => r.c > 0 && r.c < 100), todo = rows.filter(r => !r.c);
+  const tot = k => sum(rows.map(r => r[k]));
+  return `<div class="tw-sum">
+      <div><b>${done.length}</b><span>towers visited<br><small>${done.map(r => r.k).join(', ') || '—'}</small></span></div>
+      <div><b>${part.length}</b><span>in progress<br><small>${part.map(r => `${r.k} ${r.c}%`).join(', ') || '—'}</small></span></div>
+      <div><b>${todo.length}</b><span>not started<br><small>${todo.map(r => r.k).join(', ') || '—'}</small></span></div>
+      <div><b>${tot('follow')}</b><span>families to follow up<br><small>${tot('revisit')} doors to revisit</small></span></div>
+    </div>
+    <div class="table-wrap"><table class="rtable tw-table"><thead><tr><th>Tower</th><th>Door-to-door</th><th class="r">Drive: receipt book</th><th class="r">Before the drive</th><th class="r">Follow up</th><th class="r">Revisit</th></tr></thead><tbody>
+    ${rows.map(r => `<tr class="${r.c >= 100 ? '' : r.c ? 'tw-part' : 'tw-todo'}">
+      <td data-label="Tower"><button class="tn link" data-act="gotoTower" data-tower="${esc(r.t)}" title="Show ${esc(r.t)} collections">${esc(r.t)}</button></td>
+      <td data-label="Door-to-door"><button class="tw-cov" data-act="setCoverage" data-tower="${esc(r.t)}" title="Set % of flats visited"><span class="pbar ${r.c >= 100 ? 'good' : ''}"><span style="width:${r.c}%"></span></span><span class="small">${r.c >= 100 ? '✅ Visited' : r.c ? r.c + '% visited' : 'Not started'}</span></button></td>
+      <td class="r" data-label="Drive: receipt book">${r.paid ? `<b>${inr(r.paid)}</b><div class="small muted">${r.paidN} famil${r.paidN === 1 ? 'y' : 'ies'}</div>` : '<span class="muted">—</span>'}</td>
+      <td class="r" data-label="Before the drive">${r.before ? `${inr(r.before)}<div class="small muted">${r.beforeN} famil${r.beforeN === 1 ? 'y' : 'ies'}</div>` : '<span class="muted">—</span>'}</td>
+      <td class="r" data-label="Follow up">${r.follow ? `<button class="badge warn link" data-act="goto" data-tab="pledges" title="Open pledges">🔔 ${r.follow}</button>` : '<span class="muted">—</span>'}</td>
+      <td class="r" data-label="Revisit">${r.revisit ? `<button class="badge accent link" data-act="goto" data-tab="volunteers" title="Door-to-door status">🚪 ${r.revisit}</button>` : '<span class="muted">—</span>'}</td></tr>`).join('')}
+    <tr class="tw-total"><td><b>Total</b></td><td></td><td class="r"><b>${inr(tot('paid'))}</b><div class="small muted">${tot('paidN')} families</div></td><td class="r"><b>${inr(tot('before'))}</b><div class="small muted">${tot('beforeN')} families</div></td><td class="r"><b>${tot('follow')}</b></td><td class="r"><b>${tot('revisit')}</b></td></tr>
+    </tbody></table></div>
+    <p class="hint" style="margin-top:8px">Drive money by tower comes from the receipt book (paid receipts with a flat). UPI payments without a flat, cash totals and Google Sheet entries are in the overall total but not split by tower. Tap a visited bar to change its %. Revisit counts come from the visit sheets (towers ${V ? Object.keys(V.towers).join(', ') : '…'}).</p>`;
 }
 // Top 5 contributors (committee + latest WH register PDF, 26 Nov 2026). Gupt Daan donors are never named.
 const YAJMANS = [
@@ -866,7 +888,7 @@ function todaysDrive() {
 const LG = { data: null, loading: false, q: '', sec: 'receipts', st: '' };
 function loadLedger() {
   if (LG.data || LG.loading) return; LG.loading = true;
-  fetch('assets/ledger.json?v=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => { LG.data = d; if (tab === 'ledger' || tab === 'volunteers') render(); })
+  fetch('assets/ledger.json?v=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => { LG.data = d; if ((tab === 'ledger' || tab === 'volunteers' || (tab === 'dashboard' && ADMIN)) && !document.querySelector('dialog[open]')) render(); })
     .catch(() => { LG.data = { error: true }; if (tab === 'ledger') render(); });
 }
 const ST_CLS = s => /^Paid$|Paid earlier/.test(s) ? 'good' : /Part|Pledged|Promised/.test(s) ? 'warn' : '';
@@ -985,7 +1007,7 @@ setInterval(() => {
 const VS = { data: null, loading: false, tower: 'L' };
 function loadVisits() {
   if (VS.data || VS.loading) return; VS.loading = true;
-  fetch('assets/visits.json?v=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => { VS.data = d; if (tab === 'volunteers') render(); }).catch(() => {});
+  fetch('assets/visits.json?v=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => { VS.data = d; if ((tab === 'volunteers' || (tab === 'dashboard' && ADMIN)) && !document.querySelector('dialog[open]')) render(); }).catch(() => {});
 }
 const DOOR = [
   ['given', 'Contributed', 'good'], ['promised', 'Promised / pledged', 'warn'], ['revisit', 'Revisit', 'accent'], ['locked', 'Locked / evening', 'accent'],
