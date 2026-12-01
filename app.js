@@ -66,7 +66,7 @@ Progress so far: {achieved} of our {target} goal has been received ({pct}%). We 
 
 Our request: family seva starts from {min} (₹5,101 • ₹11,001 • ₹21,001 • ₹51,001 • ₹1,00,001+), and families can also sponsor a part of the temple, such as a stone pillar or the main temple door. It is completely voluntary — there is no pressure at all. Tan, Man or Dhan: every offering given with devotion is welcome. You may also pledge now and pay by 30 Nov / salary day.
 
-Payment: HDFC UPI {upi} (GPay, PhonePe, Paytm, cards or netbanking) or cash. Every rupee is receipted and shared on a weekly ledger, and contributors are honoured on the black-stone donor plaque.
+Payment: HDFC UPI {upi} (GPay, PhonePe, Paytm, cards or netbanking) or cash. Every rupee is receipted and shared on a weekly ledger, and the top 10 donor families are honoured on the black-stone donor plaque (terms & conditions apply).
 
 If you can spare 10 minutes, we would love to show you photos of the site, the seva options and a video of the temple.
 
@@ -93,7 +93,7 @@ Progress so far: {achieved} of {target} ({pct}%). Prana Pratishtha: {deadline}.
 You can pay by HDFC UPI {upi} (GPay / PhonePe / Paytm) or cash to your tower volunteer — a receipt will be shared.
 Thank you for your support! — {coord}`;
 
-const DEFAULT_THANKS = `Har Har Mahadev 🙏 {name} ji, thank you for your seva of {amount} towards the {temple}. Together we have now reached {achieved} ({pct}%) of our {target} goal. Your name will be honoured on the donor plaque. 🔱 — {coord}`;
+const DEFAULT_THANKS = `Har Har Mahadev 🙏 {name} ji, thank you for your seva of {amount} towards the {temple}. Together we have now reached {achieved} ({pct}%) of our {target} goal. 🔱 — {coord}`;
 
 const AGENDA = [
   { s: 0, e: 120, t: '0:00 – 2:00', label: 'Introduction & purpose of the visit (2-min script)' },
@@ -742,7 +742,7 @@ function sevaSpotlight() {
     <div class="spot-top">
       <div><div class="spot-flag"><span class="live-dot"></span> LIMITED PERIOD · FIRST COME, FIRST SERVED</div>
         <h2>Dedicate a part of Mahadev's home in your family's name</h2>
-        <p>${open.length} sevas still open · share in parts from ₹1 L · pay in instalments · your name on the black-stone donor plaque</p></div>
+        <p>${open.length} sevas still open · share in parts from ₹1 L · pay in instalments · top 10 donors on the black-stone plaque*</p></div>
       <div class="spot-clock"><span>Seva booking closes in</span><b data-countdown>${sevaCountdown()}</b><small>${fmtD(SEVA_FREEZE)}</small></div>
     </div>
     <div class="spot-track" aria-label="Open sevas"><div class="spot-belt">${chips}${chips}</div></div>
@@ -782,7 +782,7 @@ function sevaChoiceForm(id) {
     <div class="step-h"><span>3</span> Your details</div>
     <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
     <div class="grid2">
-      <label class="span2">Name (as on the donor plaque)<input name="name" required autocomplete="name" value="${esc(d.donor || '')}"></label>
+      <label class="span2">Your name<input name="name" required autocomplete="name" value="${esc(d.donor || '')}"></label>
       <label>Tower<select name="tower" required><option value="">Choose…</option>${towerOpts(d.tower || '', false)}</select></label>
       <label>Flat no.<input name="flat" required inputmode="numeric" value="${esc(d.flat || '')}"></label>
       <label class="span2">Mobile (WhatsApp)<input name="phone" type="tel" required inputmode="tel" value="${esc(d.phone || '')}"></label>
@@ -1768,7 +1768,7 @@ RENDER.seva = () => {
       <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn primary glow" data-act="selfDonate">🙏 Donate now · any amount</button><button class="btn" data-act="selfDonate">🧾 Already paid? Send details</button></div>
       <p><b>Tan • Man • Dhan</b> — time, prayers and sacred offerings are all seva.</p>
       <ul class="small" style="padding-left:18px;display:grid;gap:6px">
-        <li><b>Black-stone donor plaque:</b> donor family names engraved permanently beside the temple.</li>
+        <li><b>Black-stone donor plaque:</b> the <b>top 10 donor families</b> are engraved permanently beside the temple <span class="muted">(terms &amp; conditions apply)</span>.</li>
         <li><b>Honoured at the Prana Pratishtha:</b> seva sponsors and the top contributors are honoured during the Mahotsav.</li>
         <li><b>Full accountability:</b> every rupee receipted and shared on the weekly ledger.</li>
       </ul>
