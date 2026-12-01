@@ -1630,21 +1630,18 @@ RENDER.film = () => {
     <section class="card"><h2>What the film tells every family</h2><ul class="film-points">
       <li><b>One family.</b> 3,000+ residents across ${st.homes || 984} homes — every generation under one sky.</li>
       <li><b>A sacred space for every age.</b> Where little feet learn to fold in prayer, young hearts find stillness and elders sit in the evening light with Mahadev.</li>
-      <li><b>Already happening.</b> Foundation ${st.foundationPct}% complete near the L–M–N–P towers; the Narmadeshwar Shivling has arrived; artisans in Rajasthan are carving the pink sandstone.</li>
+      <li><b>Already happening.</b> Foundation ${st.foundationPct}% complete near the L–M–N–P towers; the Narmadeshwar Shivling has arrived; the carved pink sandstone has left Rajasthan and arrives in the 2nd week of December.</li>
       <li><b>Every festival, one family.</b> Ratha Yatra, Ganesh Chaturthi, Onam, Chhath, Rajyotsava — the temple becomes our home for all of them.</li>
-      <li><b>Where we stand.</b> ${lakh(T.achieved)} received (${T.pct.toFixed(0)}%) — ${lakh(T.remaining)} more needed to bring the carved stone home.</li>
+      <li><b>Where we stand.</b> ${lakh(T.achieved)} received (${T.pct.toFixed(0)}%) — ${lakh(T.remaining)} more needed to complete Mahadev's home.</li>
       <li><b>Prana Pratishtha on ${fmtLong(st.deadline)}.</b> “The temple does not belong to us. We belong to the temple.”</li>
     </ul></section>
-    <section class="card"><h2>Choose your offering</h2><p class="muted small" style="margin-top:0">Give from ${inr(st.minDonation)} — or any amount your heart feels</p>
-      <div class="tiers">${TIERS.map(t => `<span class="tier ${t === 51001 ? 'pop' : ''} ${t >= 131001 ? 'gold' : ''}">${inr(t)}${t === 51001 ? '<small>offered by many families</small>' : ''}</span>`).join('')}</div>
-      <div class="callout info" style="margin-top:12px"><b>Scan · UPI · Cards</b> — HDFC UPI <b>${esc(st.upi)}</b> <button class="btn sm" data-act="copyUpi">Copy</button></div>
-    </section>
-  </div>
-  <div class="grid-2">
-    <section class="card"><div class="card-h"><h2>Dedicate a part of Mahadev's home</h2><button class="btn sm" data-act="goto" data-tab="seva">Book a seva →</button></div>
-      <div class="offer-list">${(S.sevas || []).map(x => `<div><span>${esc(x.name)}${x.slots > 1 ? ` (${x.slots})` : ''}</span><b>${inr(x.amount)}${x.slots > 1 ? ' each' : ''}</b></div>`).join('')}</div>
-      <p class="hint" style="margin-top:8px">Your name engraved in black stone · Highest donors: Main Yajman & Day 1–5 pooja, on the digital display</p></section>
-    <section class="card"><h2>Deity sevas</h2><div class="rem-list">${(S.idols || []).map(x => `<div class="rem ${x.sponsor ? '' : 'overdue'}"><div><div class="who">${esc(x.name)}${x.amount ? ` · ${inr(x.amount)}` : ''}</div><div class="meta">${x.note ? esc(x.note) + ' · ' : ''}${x.sponsor ? `Sponsored by ${esc(x.sponsor)}` : 'Still open'}</div></div>${x.sponsor ? '<span class="badge good">Sponsored</span>' : '<span class="badge warn">Open</span>'}</div>`).join('')}</div></section>
+    <section class="card film-cta"><h2>Moved by the film? Be part of it 🙏</h2>
+      <p class="muted" style="margin-top:0">Give any amount from ${inr(st.minDonation)}, or dedicate a seva in your family's name, booking closes ${fmtD(SEVA_FREEZE)}.</p>
+      <div class="row-actions" style="justify-content:flex-start;flex-wrap:wrap">
+        <button class="btn primary big-cta" data-act="selfDonate">🙏 Donate now</button>
+        <button class="btn glow" data-act="goto" data-tab="seva">🪔 Choose a seva</button>
+        <button class="btn wa" data-act="shareFilm">💬 Share the film</button>
+      </div></section>
   </div>
   <section class="card"><h2>Tan · Man · Dhan — every form of seva is the greatest support</h2><div class="flow">
     <div class="step"><b>तन · Your time</b>Volunteer at drives, festivals, events and construction days.</div>
