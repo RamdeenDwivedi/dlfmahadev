@@ -761,12 +761,14 @@ function sevaChoiceForm(id) {
     <div class="step-h"><span>2</span> How would you like to pay?</div>
     <div class="seg">${[['full', 'Pay my full share now'], ['part', 'Pay a part now, rest later'], ['later', 'Reserve now, pay later']].map(([k, l], i) => `<label><input type="radio" name="how" value="${k}" ${i === 1 ? 'checked' : ''}> ${l}</label>`).join('')}</div>
     <div class="grid2 sv-pay">
-      <label data-sv="now">Paying now (₹)<input name="paidNow" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 25000"></label>
+      <label data-sv="now">Paying now (₹)<input name="paidNow" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 25000"><span class="chips sv-quick" style="margin-top:6px"></span></label>
       <label data-sv="next">Next payment on<input name="next" type="date" min="${today()}" max="2027-01-10" value="${addDays(today(), 14)}"></label>
     </div>
     <p class="small sv-plan" id="sv-plan"></p>
     <div class="paybox" data-sv="paybox">
+      <div class="small muted" data-sv="laterhint" hidden>You can pay any time before your date with this QR or UPI ID, and send the screenshot to Mr. Ram.</div>
       <a id="sv-pay" class="btn primary big mobile-only" href="#" data-act="svPayNow">📱 Pay now</a>
+      <p class="small muted mobile-only" style="margin:0">Opens GPay, PhonePe, Paytm or your bank app with the amount filled in. Pay, then come back here and attach the screenshot.</p>
       <div class="pay-qr-wrap"><div id="sv-qr" aria-label="UPI QR code"></div><div><div class="small" id="sv-qr-cap">Scan to pay</div><div class="upi-id small"><b>${esc(st.upi)}</b> <button type="button" class="btn sm" data-act="copyUpi">Copy UPI ID</button></div></div></div>
       ${dropzone('Attach the payment screenshot')}
       <details class="small"><summary>Paid in cash or add UTR no.?</summary>${radios('mode', ['UPI', 'Cash to Mr. Ram'], 'UPI')}<input name="ref" inputmode="numeric" placeholder="UPI / UTR no. (optional)" aria-label="UPI or UTR number"></details>
@@ -787,14 +789,18 @@ function updateSevaForm() {
   const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return;
   const share = +f.share.value || 0, how = f.how.value;
   if (how === 'full') f.paidNow.value = share; else if (how === 'later') f.paidNow.value = '';
+  else if (!(+f.paidNow.value > 0) || +f.paidNow.value >= share) f.paidNow.value = Math.round(share / 2);
+  const qk = f.querySelector('.sv-quick');
+  if (qk) qk.innerHTML = [0.25, 0.5, 0.75].map(k => Math.round(share * k)).map(a => `<button type="button" class="chip ${+f.paidNow.value === a ? 'on' : ''}" data-act="svQuick" data-v="${a}">${inr(a)}</button>`).join('');
   const now = Math.min(share, Math.round(+f.paidNow.value || 0)), bal = share - now;
   f.querySelector('[data-sv=now]').hidden = how !== 'part';
   f.querySelector('[data-sv=next]').hidden = !(bal > 0);
-  f.querySelector('[data-sv=paybox]').hidden = !(now > 0);
+  f.querySelector('[data-sv=paybox]').querySelectorAll('#sv-pay, .mobile-only, .pay-qr-wrap, [data-drop], .thumbs, details').forEach(e => e.hidden = !(now > 0));
+  f.querySelector('[data-sv=laterhint]').hidden = now > 0;
   $('#sv-plan').innerHTML = share ? `Your plan: <b>${inr(share)}</b> reserved${now ? ` · <b>${inr(now)}</b> now` : ''}${bal ? ` · <b>${inr(bal)}</b> by ${fmtD(f.next.value || addDays(today(), 14))}` : ' · paid in full 🙏'}` : '';
   const x = findSeva(f.seva.value), link = payLink(now, `Seva ${x ? x.name.slice(0, 30) : ''}`);
   const a = $('#sv-pay'); if (a) { a.href = link; a.textContent = now ? `📱 Pay ${inr(now)} now` : '📱 Pay now'; }
-  const q = $('#sv-qr'); if (q && now && q.dataset.link !== link) { q.dataset.link = link; loadQrLib().then(QR => { if (q.dataset.link !== link) return; q.innerHTML = ''; new QR(q, { text: link, width: 150, height: 150, correctLevel: QR.CorrectLevel.M }); $('#sv-qr-cap').textContent = `Scan to pay ${inr(now)}`; }).catch(() => { q.innerHTML = '<img src="assets/upi-qr.png" width="150" height="150" alt="UPI QR">'; }); }
+  const q = $('#sv-qr'); if (q && q.dataset.link !== link) { q.dataset.link = link; loadQrLib().then(QR => { if (q.dataset.link !== link) return; q.innerHTML = ''; new QR(q, { text: link, width: 150, height: 150, correctLevel: QR.CorrectLevel.M }); $('#sv-qr-cap').textContent = `Scan to pay ${inr(now)}`; }).catch(() => { q.innerHTML = '<img src="assets/upi-qr.png" width="150" height="150" alt="UPI QR">'; }); }
 }
 function sevaBookedScreen(r, x) {
   const st = S.settings, bal = r.share - r.paidNow;
@@ -887,7 +893,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -2696,6 +2702,7 @@ const ACTIONS = {
   },
   delSeva: ds => { S.sevas = S.sevas.filter(v => v.id !== ds.seva); save(); closeModal(); render(); },
   chooseSeva: ds => sevaChoiceForm(ds.seva),
+  svQuick: ds => { const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return; f.paidNow.value = ds.v; updateSevaForm(); },
   svPayNow: (ds, b) => { const f = $('#modal-body form[data-form=sevaBook2]'); if (f) saveDraft(); location.href = b.href; },
   honourAll: () => honourAllForm(),
   shareNews: () => { const n = NEWS[0], st = S.settings, T = totals(); openWA('', `${n.icon} *${n.title}*\n${st.temple}\n\n${n.text}\n\n🙏 ${lakh(T.achieved)} of ${lakh(st.target)} received so far · Prana Pratishtha ${fmtLong(st.deadline)}\nChoose your seva or give any amount: ${siteLink()}\nHar Har Mahadev 🔱`); },
