@@ -661,9 +661,19 @@ const SEVA_FREEZE = '2026-12-12';
 const SEVA_PARTS = [100000, 200000, 300000, 400000];
 const sevaOpen = () => today() <= SEVA_FREEZE;
 const sevaDaysLeft = () => Math.max(0, diffDays(today(), SEVA_FREEZE));
+const SV = { status: (() => { try { return JSON.parse(localStorage.getItem('templeFundDrive.sevas') || 'null'); } catch { return null; } })(), list: null, err: '', busy: false };
+function loadSevaStatus() {
+  if (!ONLINE_URL) return;
+  api({ action: 'sevaStatus' }).then(j => { SV.status = j; try { localStorage.setItem('templeFundDrive.sevas', JSON.stringify(j)); } catch {} if ((tab === 'seva' || tab === 'dashboard') && !document.querySelector('dialog[open]')) render(); }).catch(() => {});
+}
+const sheetSeva = id => SV.status && SV.status.sevas && SV.status.sevas[id];
+// Kartik Ji / Mata Parvati murtis are booked like sevas
+const idolSeva = x => ({ id: x.id, name: x.name + ' murti', amount: x.amount, slots: 1, bookings: [], idol: true });
+const findSeva = id => (S.sevas || []).find(v => v.id === id) || ((S.idols || []).find(v => v.id === id && !v.sponsor) && idolSeva(S.idols.find(v => v.id === id)));
 function sevaVal(x) {
-  const total = x.amount * x.slots, booked = Math.min(total, sum(x.bookings.map(b => +b.amount || x.amount)));
-  const open = total - booked, parts = x.amount >= 200000 ? SEVA_PARTS.filter(v => v < x.amount && v <= open) : [];
+  const ss = sheetSeva(x.id), total = x.amount * x.slots;
+  const booked = ss ? Math.min(total, ss.reserved) : Math.min(total, sum(x.bookings.map(b => +b.amount || x.amount)));
+  const open = total - booked, parts = x.id === 'seva3' ? [125000, 250000, 375000].filter(v => v < open) : x.amount >= 200000 ? SEVA_PARTS.filter(v => v < x.amount && v <= open) : [];
   return { total, booked, open, pct: pctOf(booked, total), parts };
 }
 function sevaStats() {
@@ -735,18 +745,71 @@ function sevaSpotlight() {
   </section>`;
 }
 function sevaChoiceForm(id) {
-  const x = S.sevas.find(v => v.id === id); if (!x) return;
-  const v = sevaVal(x), st = S.settings;
-  const opts = [...(v.open >= x.amount ? [[x.amount, `Full seva · ${inr(x.amount)}`]] : []), ...v.parts.map(a => [a, `A part · ${inr(a)}`])];
-  openModal(`<form class="form" data-form="sevaChoice" data-nofocus><input type="hidden" name="seva" value="${esc(x.id)}">
+  const x = findSeva(id); if (!x) return;
+  const v = sevaVal(x), st = S.settings, d = draftGet();
+  if (!ONLINE_URL) return toast(`Please WhatsApp ${st.auditName} · ${fmtPhone(st.auditPhone)} to book`);
+  const opts = [...(v.open >= x.amount * x.slots && !v.booked ? [[x.amount * x.slots, `Full seva · ${inr(x.amount * x.slots)}`]] : x.slots === 1 && v.open === x.amount ? [[x.amount, `Full seva · ${inr(x.amount)}`]] : []), ...v.parts.map(a => [a, `${x.id === 'seva3' ? `${a / 125000} pillar${a > 125000 ? 's' : ''}` : 'A part'} · ${inr(a)}`])];
+  if (x.id === 'seva3' && v.open && !opts.some(o => o[0] === v.open)) opts.unshift([v.open, `All ${v.open / 125000} open pillar${v.open > 125000 ? 's' : ''} · ${inr(v.open)}`]);
+  else if (v.booked && v.open > 0 && !opts.some(o => o[0] === v.open)) opts.unshift([v.open, `The remaining open part · ${inr(v.open)}`]);
+  if (!opts.length) return toast('This seva is already reserved 🙏 Please choose another one.');
+  resetPending([]);
+  openModal(`<form class="form donate-form" data-form="sevaBook2" data-nofocus><input type="hidden" name="seva" value="${esc(x.id)}">
     <h3>🙏 ${esc(x.name)}</h3>
-    <p class="hint" style="margin-top:0">${inr(v.booked)} of ${inr(v.total)} already booked · ${inr(v.open)} open. First come, first served until ${fmtD(SEVA_FREEZE)}.</p>
-    <fieldset><legend>I would like to sponsor</legend><div class="seg">${opts.map(([a, l], i) => `<label><input type="radio" name="amount" value="${a}" ${i === 0 ? 'checked' : ''}> ${l}</label>`).join('')}</div></fieldset>
-    <fieldset><legend>Payment</legend>${radios('plan', ['All at once', 'In instalments'], 'In instalments')}</fieldset>
-    <div class="grid2"><label>Your name<input name="name" autocomplete="name" placeholder="as on the donor plaque"></label><label>Tower / flat<input name="flat" placeholder="e.g. L-121"></label></div>
-    <label class="check"><input type="checkbox" name="gupt" value="1"> Keep my name private (Gupt Daan)</label>
-    <p class="small muted">This sends your choice to ${esc(st.auditName)} (${esc(fmtPhone(st.auditPhone))}) on WhatsApp. He will confirm the booking and the payment plan with you.</p>
-    <div class="actions"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary wa">💬 Send to ${esc(st.auditName)}</button></div></form>`);
+    <p class="hint" style="margin-top:0">${v.booked ? `${lakh(v.booked)} of ${lakh(v.total)} already reserved · ` : ''}<b>${lakh(v.open)} open</b> · first come, first served until ${fmtD(SEVA_FREEZE)}. Once you reserve, nobody else can book your share.</p>
+    <div class="step-h"><span>1</span> Your share</div>
+    <div class="seg sv-share">${opts.map(([a, l], i) => `<label><input type="radio" name="share" value="${a}" ${i === 0 ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+    <div class="step-h"><span>2</span> How would you like to pay?</div>
+    <div class="seg">${[['full', 'Pay my full share now'], ['part', 'Pay a part now, rest later'], ['later', 'Reserve now, pay later']].map(([k, l], i) => `<label><input type="radio" name="how" value="${k}" ${i === 1 ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+    <div class="grid2 sv-pay">
+      <label data-sv="now">Paying now (₹)<input name="paidNow" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 25000"></label>
+      <label data-sv="next">Next payment on<input name="next" type="date" min="${today()}" max="2027-01-10" value="${addDays(today(), 14)}"></label>
+    </div>
+    <p class="small sv-plan" id="sv-plan"></p>
+    <div class="paybox" data-sv="paybox">
+      <a id="sv-pay" class="btn primary big mobile-only" href="#" data-act="svPayNow">📱 Pay now</a>
+      <div class="pay-qr-wrap"><div id="sv-qr" aria-label="UPI QR code"></div><div><div class="small" id="sv-qr-cap">Scan to pay</div><div class="upi-id small"><b>${esc(st.upi)}</b> <button type="button" class="btn sm" data-act="copyUpi">Copy UPI ID</button></div></div></div>
+      ${dropzone('Attach the payment screenshot')}
+      <details class="small"><summary>Paid in cash or add UTR no.?</summary>${radios('mode', ['UPI', 'Cash to Mr. Ram'], 'UPI')}<input name="ref" inputmode="numeric" placeholder="UPI / UTR no. (optional)" aria-label="UPI or UTR number"></details>
+    </div>
+    <div class="step-h"><span>3</span> Your details</div>
+    <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+    <div class="grid2">
+      <label class="span2">Name (as on the donor plaque)<input name="name" required autocomplete="name" value="${esc(d.donor || '')}"></label>
+      <label>Tower<select name="tower" required><option value="">Choose…</option>${towerOpts(d.tower || '', false)}</select></label>
+      <label>Flat no.<input name="flat" required inputmode="numeric" value="${esc(d.flat || '')}"></label>
+      <label class="span2">Mobile (WhatsApp)<input name="phone" type="tel" required inputmode="tel" value="${esc(d.phone || '')}"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="gupt" value="1"> Keep my name private (Gupt Daan): show "Gupt Daan 🙏" instead</label>
+    <div class="actions"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary">🔒 Reserve my seva</button></div></form>`);
+  updateSevaForm();
+}
+function updateSevaForm() {
+  const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return;
+  const share = +f.share.value || 0, how = f.how.value;
+  if (how === 'full') f.paidNow.value = share; else if (how === 'later') f.paidNow.value = '';
+  const now = Math.min(share, Math.round(+f.paidNow.value || 0)), bal = share - now;
+  f.querySelector('[data-sv=now]').hidden = how !== 'part';
+  f.querySelector('[data-sv=next]').hidden = !(bal > 0);
+  f.querySelector('[data-sv=paybox]').hidden = !(now > 0);
+  $('#sv-plan').innerHTML = share ? `Your plan: <b>${inr(share)}</b> reserved${now ? ` · <b>${inr(now)}</b> now` : ''}${bal ? ` · <b>${inr(bal)}</b> by ${fmtD(f.next.value || addDays(today(), 14))}` : ' · paid in full 🙏'}` : '';
+  const x = findSeva(f.seva.value), link = payLink(now, `Seva ${x ? x.name.slice(0, 30) : ''}`);
+  const a = $('#sv-pay'); if (a) { a.href = link; a.textContent = now ? `📱 Pay ${inr(now)} now` : '📱 Pay now'; }
+  const q = $('#sv-qr'); if (q && now && q.dataset.link !== link) { q.dataset.link = link; loadQrLib().then(QR => { if (q.dataset.link !== link) return; q.innerHTML = ''; new QR(q, { text: link, width: 150, height: 150, correctLevel: QR.CorrectLevel.M }); $('#sv-qr-cap').textContent = `Scan to pay ${inr(now)}`; }).catch(() => { q.innerHTML = '<img src="assets/upi-qr.png" width="150" height="150" alt="UPI QR">'; }); }
+}
+function sevaBookedScreen(r, x) {
+  const st = S.settings, bal = r.share - r.paidNow;
+  const ics = bal ? icsReminder(r, x) : '';
+  openModal(`<div class="form thanks"><div class="thanks-om">🔱</div><h3>Your seva is reserved, ${esc(r.name)} ji 🙏</h3>
+    <p><b>${esc(x.name)}</b> · ${inr(r.share)}${r.share < x.amount * x.slots ? ` (part of ${inr(x.amount * x.slots)})` : ''} is now reserved in your family's name${r.gupt ? ' as Gupt Daan' : ''}. Nobody else can book it.</p>
+    <div class="callout info">${r.paidNow ? `<b>${inr(r.paidNow)}</b> received for checking. The committee will confirm it.` : 'No payment yet.'}${bal ? `<br>Next payment: <b>${inr(bal)}</b> by <b>${fmtD(r.next)}</b>. We will remind you on WhatsApp.` : ''}</div>
+    <div class="row-actions" style="justify-content:center;flex-wrap:wrap">${bal ? `<a class="btn" href="${ics}" download="temple-seva-payment.ics">📅 Add payment reminder</a>` : ''}
+      <button class="btn wa" data-act="shareFilm">💬 Share the temple with neighbours</button></div>
+    <div class="actions"><button type="button" class="btn primary" data-act="closeModal">Done</button></div></div>`);
+}
+function icsReminder(r, x) {
+  const dt = r.next.replace(/-/g, ''), body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mahadev Seva//EN', 'BEGIN:VEVENT', `UID:${r.id}@dlfmahadev`, `DTSTAMP:${dt}T040000Z`, `DTSTART;VALUE=DATE:${dt}`,
+    `SUMMARY:Temple seva payment ${inr(r.share - r.paidNow)} – ${x.name}`.replace(/[,;]/g, ' '), `DESCRIPTION:UPI ${S.settings.upi}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Temple seva payment', 'TRIGGER:-PT12H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(body);
 }
 function tplVars(extra = {}) {
   const T = totals(), st = S.settings;
@@ -824,7 +887,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -1602,20 +1665,74 @@ function sevaContact() {
       <a class="btn sm" href="${SITE_URL}#seva" target="_blank" rel="noopener">🌐 ${SITE_URL.replace(/^https:\/\//, '').replace(/\/$/, '')}</a>
     </div></div>`;
 }
+function sevaChips(x) {
+  const ss = sheetSeva(x.id), local = x.bookings.filter(b => !ss || !SEVA_PRE_LOCAL.includes(b.id) || true);
+  const chips = local.map(b => `<span class="chip vol">${esc(b.name)}${b.amount && +b.amount < x.amount ? ` · ${lakh(+b.amount)}` : ''}${b.flat ? ` · ${esc(b.tower)} ${esc(b.flat)}` : ''} ${bookingPaid(b) ? '✓' : '⏳'}<button data-act="unbookSeva" data-seva="${x.id}" data-b="${b.id}" title="Cancel booking">×</button></span>`);
+  (ss ? ss.bookings : []).forEach(b => chips.push(`<span class="chip booked">🔒 ${esc(b.name)}${b.share < x.amount * x.slots ? ` · ${lakh(b.share)}` : ''}<small>${b.received >= b.share ? '✓ paid in full' : b.received ? `${lakh(b.received)} paid · next ${b.next ? fmtD(b.next) : 'soon'}` : `reserved · ${b.next ? 'pays by ' + fmtD(b.next) : 'payment to confirm'}`}</small></span>`));
+  return chips.join('') || '<span class="muted small">—</span>';
+}
+const SEVA_PRE_LOCAL = ['b-gupt-ghanta'];
 function sevaRows(list) {
   return list.map(x => {
       const v = sevaVal(x), left = x.slots - x.bookings.length;
       return `<tr><td data-label="Seva"><b>${esc(x.name)}</b>${v.parts.length ? `<div class="small muted">Share in parts: ${v.parts.map(a => lakh(a)).join(' · ')}</div>` : ''}</td>
         <td class="r" data-label="Offering">${inr(x.amount)}${x.slots > 1 ? ` each · ${x.slots}` : ''}</td>
-        <td data-label="Progress"><div class="seva-prog"><span class="pbar ${v.open ? '' : 'good'}"><span style="width:${v.pct}%"></span></span><span class="small">${v.open ? (v.booked ? `${lakh(v.booked)} booked · <b>${lakh(v.open)} open</b>` : `<b>Open</b> · ${lakh(v.total)}`) : '✅ Fully sponsored'}</span></div></td>
-        <td data-label="Sponsors"><div class="chips">${x.bookings.map(b => `<span class="chip vol">${esc(b.name)}${b.amount && +b.amount < x.amount ? ` · ${lakh(+b.amount)}` : ''}${b.flat ? ` · ${esc(b.tower)} ${esc(b.flat)}` : ''} ${bookingPaid(b) ? '✓' : '⏳'}<button data-act="unbookSeva" data-seva="${x.id}" data-b="${b.id}" title="Cancel booking">×</button></span>`).join('') || '<span class="muted small">—</span>'}</div></td>
-        <td data-label=""><div class="row-actions">${v.open && sevaOpen() ? `<button class="btn sm primary glow" data-act="chooseSeva" data-seva="${x.id}">🙏 Choose this seva</button>` : ''}${v.open && left > 0 ? `<button class="btn sm" data-act="bookSeva" data-seva="${x.id}">Book</button>` : ''}<button class="btn sm icon" data-act="editSeva" data-seva="${x.id}" title="Edit">✏️</button></div></td></tr>`;
+        <td data-label="Progress"><div class="seva-prog"><span class="pbar ${v.open ? '' : 'good'}"><span style="width:${v.pct}%"></span></span><span class="small">${v.open ? (v.booked ? `${lakh(v.booked)} reserved · <b>${lakh(v.open)} open</b>` : `<b>Open</b> · ${lakh(v.total)}`) : '🔒 Fully reserved'}</span></div></td>
+        <td data-label="Sponsors"><div class="chips">${sevaChips(x)}</div></td>
+        <td data-label=""><div class="row-actions">${v.open && sevaOpen() ? `<button class="btn sm primary glow" data-act="chooseSeva" data-seva="${x.id}">🙏 ${v.booked ? 'Book the open part' : 'Choose this seva'}</button>` : !v.open ? '<span class="badge good">🔒 Reserved</span>' : ''}${!ONLINE_URL && v.open && left > 0 ? `<button class="btn sm" data-act="bookSeva" data-seva="${x.id}">Book</button>` : ''}<button class="btn sm icon" data-act="editSeva" data-seva="${x.id}" title="Edit">✏️</button></div></td></tr>`;
   }).join('');
 }
+function loadSevaList(force) {
+  if (!sheetOn() || SV.busy || (SV.list && !force)) return; SV.busy = true;
+  api({ action: 'sevaList', key: adminPw() }).then(j => { SV.list = j.bookings || []; SV.err = ''; }).catch(e => { SV.err = e.message === 'unknown action' ? 'update' : 'net'; })
+    .finally(() => { SV.busy = false; if (tab === 'seva' && !document.querySelector('dialog[open]')) render(); });
+}
+function sevaAdmin() {
+  if (!sheetOn()) return '';
+  loadSevaList();
+  const head = `<div class="card-h"><h2>📒 Seva bookings · committee tracker</h2><button class="btn sm" data-act="reloadSeva">↻ Refresh</button></div>`;
+  if (SV.err === 'update') return `<section class="card">${head}<div class="callout warn">Deploy the new Apps Script version to turn on seva bookings.</div></section>`;
+  if (!SV.list) return `<section class="card">${head}${empty('Loading bookings…')}</section>`;
+  const t = today(), live = SV.list.filter(b => b.status !== 'Cancelled');
+  const dueSoon = live.filter(b => b.balance > 0 && b.next && b.next <= addDays(t, 7));
+  return `<section class="card">${head}
+    <section class="kpis" style="margin:0 0 12px">
+      ${kpi('Reserved', inr(sum(live.map(b => b.share))), `${live.length} booking${live.length === 1 ? '' : 's'}`)}
+      ${kpi('Received', inr(sum(live.map(b => b.received))), 'confirmed by the committee', 'good')}
+      ${kpi('Balance still due', inr(sum(live.map(b => b.balance))), `${dueSoon.length} due in the next 7 days`, dueSoon.length ? 'warn' : '')}
+    </section>
+    ${live.length ? `<div class="table-wrap"><table class="rtable"><thead><tr><th>Seva</th><th>Sponsor</th><th>Paid</th><th>Next payment</th><th></th></tr></thead><tbody>
+    ${live.sort((a, b) => (a.next || '9').localeCompare(b.next || '9')).map(b => `<tr>
+      <td data-label="Seva"><b>${esc(b.seva)}</b><div class="small muted">${inr(b.share)}${b.share < b.total ? ` of ${inr(b.total)}` : ''} · ${fmtD(b.at.slice(0, 10))}</div></td>
+      <td data-label="Sponsor"><b>${esc(b.name)}</b>${b.showName ? '' : ' <span class="badge">Gupt Daan</span>'}<div class="small muted">${esc(b.tower)} ${esc(b.flat)} · ${esc(fmtPhone(b.phone))}</div></td>
+      <td data-label="Paid"><div class="seva-prog"><span class="pbar ${b.balance ? '' : 'good'}"><span style="width:${pctOf(b.received, b.share)}%"></span></span><span class="small">${inr(b.received)} of ${inr(b.share)}${b.paidNow && !b.received ? ` · <b>${inr(b.paidNow)} to confirm</b>` : ''}</span></div>
+        ${b.files.length ? b.files.map((u, i) => `<a class="small" href="${esc(u)}" target="_blank" rel="noopener">📎 screenshot ${i + 1}</a>`).join(' ') : ''}</td>
+      <td data-label="Next payment">${b.balance ? `${inr(b.balance)}<div class="small ${b.next && b.next < t ? 'bad-text' : 'muted'}">${b.next ? (b.next < t ? 'overdue since ' : 'by ') + fmtD(b.next) : 'no date'}</div>` : '<span class="badge good">Fully paid</span>'}</td>
+      <td data-label=""><div class="row-actions">
+        ${b.paidNow && !b.received ? `<button class="btn sm primary" data-act="svConfirm" data-id="${esc(b.id)}">✅ Confirm ${inr(b.paidNow)}</button>` : ''}
+        ${b.balance ? `<button class="btn sm" data-act="svPay" data-id="${esc(b.id)}">₹ Record payment</button><button class="btn sm wa" data-act="svRemind" data-id="${esc(b.id)}">🔔 Remind</button>` : ''}
+        <button class="btn sm ghost" data-act="svCancel" data-id="${esc(b.id)}">Cancel</button></div></td></tr>`).join('')}
+    </tbody></table></div>` : empty('No seva bookings yet.')}</section>`;
+}
+function svPayForm(b) {
+  openModal(`<form class="form" data-form="svPay"><input type="hidden" name="id" value="${esc(b.id)}"><h3>₹ Payment for ${esc(b.seva)} · ${esc(b.name)}</h3>
+    <p class="hint" style="margin-top:0">${inr(b.received)} received of ${inr(b.share)} · balance ${inr(b.balance)}</p>
+    <div class="grid2"><label>Amount received (₹)<input name="amount" type="number" min="1" max="${b.balance}" required value="${b.balance}"></label><label>Date<input name="date" type="date" value="${today()}"></label>
+      <label>Mode<select name="mode"><option>UPI</option><option>Cash</option></select></label><label>UPI / UTR ref<input name="ref" inputmode="numeric"></label>
+      <label class="span2">Next payment on (if a balance is left)<input name="next" type="date" value="${b.next || addDays(today(), 14)}"></label></div>
+    <div class="actions"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary">Save payment</button></div></form>`);
+}
+async function svUpdate(body, okMsg) {
+  try { const j = await api({ action: 'sevaUpdate', key: adminPw(), by: 'Committee (website)', ...body }); if (j.summary) { try { localStorage.setItem(ONL_KEY, JSON.stringify(j.summary)); } catch {} applyOnline(j.summary); }
+    SV.list = null; loadSevaList(true); loadSevaStatus(); closeModal(); render(); toast(okMsg); }
+  catch (e) { toast(e.message === 'duplicate-ref' ? 'That UTR is already recorded for a seva payment' : 'Could not update the Google Sheet'); }
+}
 RENDER.seva = () => {
+  loadSevaStatus.done || (loadSevaStatus(), loadSevaStatus.done = true);
   const k = sevaStats(), st = S.settings;
   return `
   ${sevaBanner()}
+  ${sevaAdmin()}
   <section class="kpis">
     ${kpi('Sponsorship progress', `${pctOf(k.bookedValue, k.value).toFixed(0)}%`, `${lakh(k.bookedValue)} of ${lakh(k.value)} booked`)}
     ${kpi('Still open for sponsorship', lakh(k.value - k.bookedValue), `${k.items - k.full} of ${k.items} sevas open · parts from ₹1 L`)}
@@ -1635,16 +1752,16 @@ RENDER.seva = () => {
   </section>
   <div class="grid-2">
     <section class="card"><h2>Deity sevas & sponsors</h2><div class="rem-list">${(S.idols || []).map(x => `<div class="rem"><div><div class="who">${esc(x.name)}${x.amount ? ` · ${inr(x.amount)}` : ''}</div><div class="meta">${x.note ? esc(x.note) + ' · ' : ''}${x.sponsor ? `Sponsored by <b>${esc(x.sponsor)}</b>` : 'Open for sponsorship — contact the Temple Committee'}</div></div>
-      <div class="row-actions">${x.sponsor ? '<span class="badge good">Sponsored</span>' : '<span class="badge warn">Open</span>'}<button class="btn sm" data-act="setIdol" data-id="${x.id}">${x.sponsor ? 'Edit' : 'Assign sponsor'}</button></div></div>`).join('')}</div></section>
+      <div class="row-actions">${x.sponsor ? '<span class="badge good">Sponsored</span>' : (() => { const v = sevaVal(idolSeva(x)); return v.open && sevaOpen() ? `<button class="btn sm primary glow" data-act="chooseSeva" data-seva="${x.id}">🙏 Choose this seva</button>` : `<span class="badge good">🔒 Reserved</span>`; })()}<button class="btn sm" data-act="setIdol" data-id="${x.id}">${x.sponsor ? 'Edit' : 'Assign sponsor'}</button></div>${!x.sponsor ? `<div class="chips" style="width:100%">${sheetSeva(x.id) && sheetSeva(x.id).bookings.length ? sevaChips(idolSeva(x)) : ''}</div>` : ''}</div>`).join('')}</div></section>
     <section class="card"><h2>Every offering is a seva</h2>
       <p style="margin-top:0"><b>Family seva tiers:</b></p><div class="chips">${TIERS.map(t => `<span class="chip">${inr(t)}${t === 100001 ? '+' : ''}</span>`).join('')}</div>
       <p><b>Tan • Man • Dhan</b> — time, prayers and sacred offerings are all seva.</p>
       <ul class="small" style="padding-left:18px;display:grid;gap:6px">
         <li><b>Black-stone donor plaque:</b> donor family names engraved permanently beside the temple.</li>
-        <li><b>5-day Prana Pratishtha Yajmans:</b> top 5 contributors honoured as official Yajmans (highest = Day 1 Mukhya Yajman).</li>
+        <li><b>Honoured at the Prana Pratishtha:</b> seva sponsors and the top contributors are honoured during the Mahotsav.</li>
         <li><b>Full accountability:</b> every rupee receipted and shared on the weekly ledger.</li>
       </ul>
-      <div class="callout info"><b>HDFC UPI:</b> ${esc(st.upi)} <button class="btn sm" data-act="copyUpi">Copy</button><br><span class="small">GPay • PhonePe • Paytm • Cards • NetBanking — or pledge via your tower volunteer (30 Nov / salary day)</span></div>
+      <div class="callout info"><b>HDFC UPI:</b> ${esc(st.upi)} <button class="btn sm" data-act="copyUpi">Copy</button><br><span class="small">GPay • PhonePe • Paytm • Cards • NetBanking — or reserve a seva now and pay in instalments</span></div>
     </section>
   </div>`;
 };
@@ -2106,12 +2223,31 @@ function voteForm(p) {
 }
 
 const FORMS = {
-  sevaChoice(fd) {
-    const x = S.sevas.find(v => v.id === fd.seva), st = S.settings, amt = Math.round(+fd.amount || 0);
-    const who = fd.gupt ? 'Gupt Daan (please keep my name private)' : (fd.name || '').trim();
-    openWA(st.auditPhone, [`🙏 *Seva booking request* — ${st.temple}`, ``, `Seva: *${x.name}*`, `Amount: *${inr(amt)}*${amt < x.amount ? ` (part of ${inr(x.amount)})` : ''}`,
-      `Payment: ${fd.plan}`, who ? `Name: ${who}` : null, (fd.flat || '').trim() ? `Flat: ${fd.flat.trim()}` : null, ``, `Please confirm my booking. Har Har Mahadev 🔱`].filter(l => l !== null).join('\n'));
-    closeModal(); toast(`Sent to ${st.auditName} — he will confirm your seva 🙏`);
+  svPay(fd) { svUpdate({ id: fd.id, op: 'pay', amount: Math.round(+fd.amount), date: fd.date, mode: fd.mode, ref: fd.ref, next: fd.next }, 'Payment recorded 🙏 total updated'); },
+  async sevaBook2(fd) {
+    const x = findSeva(fd.seva), share = Math.round(+fd.share || 0), how = fd.how;
+    const paidNow = how === 'later' ? 0 : how === 'full' ? share : Math.round(+fd.paidNow || 0);
+    const phone = String(fd.phone).replace(/\D/g, '').slice(-10);
+    if (how === 'part' && !(paidNow > 0 && paidNow < share)) return toast(`Enter how much you are paying now (less than ${inr(share)})`);
+    if (!/^[6-9]\d{9}$/.test(phone)) return toast(SUBMIT_ERR.phone);
+    if (paidNow < share && !fd.next) return toast('Choose the date of your next payment');
+    const cash = /cash/i.test(fd.mode || '');
+    if (paidNow > 0 && !cash && !pending.files.length) return toast('Please attach the payment screenshot 📎');
+    const btn = $('#modal-body button.primary'); if (btn) { btn.disabled = true; btn.textContent = 'Reserving your seva…'; }
+    const rec = { id: uid(), sevaId: x.id, share, paidNow, next: paidNow < share ? fd.next : '', plan: how === 'later' ? 'Pay later' : how === 'full' ? 'Paid in full' : 'Instalments',
+      name: fd.name.trim(), tower: fd.tower, flat: fd.flat.trim(), phone, gupt: !!fd.gupt, mode: cash ? 'Cash' : 'UPI', ref: (fd.ref || '').trim() };
+    try {
+      const files = await Promise.all(pending.files.slice(0, 2).map(async f => { const b = await shrinkImage(f); return { type: b.type || f.type || 'image/jpeg', data: await toB64(b) }; }));
+      await api({ action: 'sevaBook', rec, files, website: fd.website || '' });
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '🔒 Reserve my seva'; }
+      const m = { taken: 'Sorry, someone has just reserved this share. Please choose from what is still open.', already: 'You have already reserved this seva 🙏 Mr. Ram will be in touch.', closed: 'Seva booking has closed.',
+        share: 'Please choose one of the shares shown.', next: 'Choose the date of your next payment.', ...SUBMIT_ERR }[e.message];
+      if (e.message === 'taken') { loadSevaStatus(); closeModal(); }
+      return toast(m || 'Could not reserve right now. Please try again, or WhatsApp Mr. Ram.');
+    }
+    draftSet({ ...draftGet(), donor: rec.name, tower: rec.tower, flat: rec.flat, phone });
+    resetPending(); loadSevaStatus(); sevaBookedScreen(rec, x);
   },
   async mapShot(fd) {
     const [k1, n1, f1] = String(fd.pick || fd.sel || '').split('|');
@@ -2333,6 +2469,11 @@ const findP = id => S.pledges.find(x => x.id === id);
 const findPoll = id => S.polls.find(x => x.id === id);
 const ACTIONS = {
   goto: ds => go(ds.tab),
+  reloadSeva: () => { SV.list = null; loadSevaList(true); loadSevaStatus(); render(); },
+  svConfirm: ds => { const b = SV.list.find(x => x.id === ds.id); if (b && confirm(`Confirm ${inr(b.paidNow)} received for ${b.seva} from ${b.name}?`)) svUpdate({ id: b.id, op: 'pay', amount: b.paidNow, mode: b.mode, ref: b.ref, date: b.at.slice(0, 10), next: b.next }, 'Payment confirmed 🙏 total updated'); },
+  svPay: ds => { const b = SV.list.find(x => x.id === ds.id); if (b) svPayForm(b); },
+  svCancel: ds => { const b = SV.list.find(x => x.id === ds.id); if (b && confirm(`Cancel the booking of ${b.seva} by ${b.name}? The seva becomes open again.`)) svUpdate({ id: b.id, op: 'cancel' }, 'Booking cancelled · seva open again'); },
+  svRemind: ds => { const b = SV.list.find(x => x.id === ds.id), st = S.settings; if (!b) return; openWA(b.phone, `Har Har Mahadev 🙏 ${b.name} ji,\nThank you for reserving *${b.seva}* (${inr(b.share)}) for our Narmadeshwar Mahadev Temple.\nA gentle reminder: your next payment of *${inr(b.balance)}*${b.next ? ` is due on ${fmtD(b.next)}` : ''}.\nUPI: ${st.upi}\nPlease share the screenshot here after paying. — ${st.auditName}`); },
   uploadRef: () => uploadRefForm(),
   uploadShot: () => uploadRefForm('UPI screenshots'),
   mapShot: ds => mapShotForm(ds.id),
@@ -2558,6 +2699,7 @@ const ACTIONS = {
   },
   delSeva: ds => { S.sevas = S.sevas.filter(v => v.id !== ds.seva); save(); closeModal(); render(); },
   chooseSeva: ds => sevaChoiceForm(ds.seva),
+  svPayNow: (ds, b) => { const f = $('#modal-body form[data-form=sevaBook2]'); if (f) saveDraft(); location.href = b.href; },
   honourAll: () => honourAllForm(),
   shareNews: () => { const n = NEWS[0], st = S.settings, T = totals(); openWA('', `${n.icon} *${n.title}*\n${st.temple}\n\n${n.text}\n\n🙏 ${lakh(T.achieved)} of ${lakh(st.target)} received so far · Prana Pratishtha ${fmtLong(st.deadline)}\nChoose your seva or give any amount: ${siteLink()}\nHar Har Mahadev 🔱`); },
   honourFix: () => { const st = S.settings; openWA(st.auditPhone, `🙏 Correction for the temple honour roll — ${st.temple}\n\nName: \nTower & flat: \nCorrect amount: ₹\nWhat is wrong: \n\n(Please attach the receipt or UPI screenshot if you have it.) Har Har Mahadev`); },
@@ -2730,6 +2872,7 @@ document.addEventListener('submit', e => {
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.filter) { UI.col[el.dataset.filter] = el.value; updateColList(); }
+  if (el.closest && el.closest('form[data-form=sevaBook2]')) updateSevaForm();
   if (el.closest && el.closest('form[data-form=selfDonate]')) { if (el.name === 'amount') { document.querySelectorAll('#modal-body .chip[data-v]').forEach(c => c.classList.toggle('on', c.dataset.v === el.value)); } updatePayBox(); saveDraft(); }
   if (el.matches && el.matches('[data-honour]')) { const q = el.value.trim().toLowerCase().replace(/[\s-]+/g, ''); const l = $('#honour-list'); if (l) l.innerHTML = honourRoll().map((x, i) => ({ x, i })).filter(({ x }) => !q || (x.donor + x.note).toLowerCase().replace(/[\s-]+/g, '').includes(q)).map(({ x, i }) => honourRow(x, i)).join('') || '<li class="muted">No match. Use “Report a correction” and the committee will add you.</li>'; }
   if (el.dataset.files === 'q') { FILES.q = el.value; const l = $('#files-list'); if (l) l.innerHTML = filesList(); }
@@ -2737,6 +2880,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const el = e.target;
+  if (el.closest && el.closest('form[data-form=sevaBook2]')) updateSevaForm();
   if (el.matches('[data-shotf]')) { UI.shotF = el.value; render(); return; }
   if (el.dataset.files === 'folder') { FILES.folder = el.value; const l = $('#files-list'); if (l) l.innerHTML = filesList(); }
   if (el.name === 'status' && el.closest('form[data-form=donation]')) { const p = $('[data-part]'); if (p) p.hidden = el.value !== 'Part'; }
@@ -2789,7 +2933,7 @@ document.addEventListener('keydown', e => {
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'admin') return ADMIN ? go('collections') : adminLoginForm(); if (tabOk(h) && h !== tab) { tab = h; render(); } });
 if (location.hash === '#admin' && !ADMIN) setTimeout(adminLoginForm, 0);
 
-loadOnline(); setInterval(() => { loadOnline(); if (ADMIN && ONLINE_URL && !document.querySelector('dialog[open]')) loadOnlineList(true); }, 5 * 60000);
+loadOnline(); loadSevaStatus(); setInterval(() => { loadSevaStatus(); loadOnline(); if (ADMIN && ONLINE_URL && !document.querySelector('dialog[open]')) loadOnlineList(true); }, 5 * 60000);
 // Returning from GPay / PhonePe: if the page was reloaded, reopen the form; if not, jump to the screenshot step
 function resumeDonate() {
   const d = draftGet(); if (!d.payAt || Date.now() - d.payAt > 3 * 3600000) return;
