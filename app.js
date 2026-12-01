@@ -123,6 +123,14 @@ const DEFAULT_SEVAS = [
   ['seva3', 'Stone pillar', 125000, 4], ['seva5', 'Mandap floor & Pradakshina', 100000, 1], ['seva7', 'Main temple door', 100000, 1],
   ['seva6', 'Dwarapalaka (door guardians)', 50000, 1], ['seva8', 'Temple bells (Ghanta)', 51000, 1], ['seva9', 'Dhwaja & Trishul', 51000, 1],
 ].map(([id, name, amount, slots]) => ({ id, name, amount, slots, bookings: [] }));
+// Prana Pratishtha Mahotsav (15 Dec 2026) event sevas, ₹1 lakh each (added 2 Dec 2026)
+const EVENT_SEVAS = [
+  ['ev1', 'Maha Bhandara (prasad for the whole society)'], ['ev2', 'Tent, pandal & seating'], ['ev3', 'Flower decoration (pushpa alankar)'],
+  ['ev4', 'Havan & yagna samagri (5 days)'], ['ev5', 'Vedic pandits & rituals'], ['ev6', 'Kalash Yatra & Shobha Yatra'],
+  ['ev7', 'Daily prasad & sweets (5 days)'], ['ev8', 'Tea, breakfast & refreshments for devotees'], ['ev9', 'Sound, lights & LED screen'],
+  ['ev10', 'Bhajan Sandhya & cultural evening'], ['ev11', 'Vastra, shringar & pooja items for the deities'], ['ev12', 'Water, cleanliness & volunteer arrangements'],
+].map(([id, name]) => ({ id, name, amount: 100000, slots: 1, group: 'event', bookings: [] }));
+DEFAULT_SEVAS.push(...EVENT_SEVAS);
 const DEFAULT_IDOLS = [
   ['Narmadeshwar Shivling', 'Shri Murali ji', 0, ''], ['Ganesh Ji', 'Shri Deepak ji', 0, ''], ['Hanuman Ji', 'Gupt Daan 🙏', 0, 'Red stone murti'],
   ['Nandi Ji', 'Gupt Daan 🙏', 100000, 'Black stone murti & Pratishtha · committed, due by 10 Jan'], ['Kartik Ji', '', 100000, 'Marble murti'], ['Mata Parvati', '', 100000, 'Marble murti'],
@@ -178,7 +186,7 @@ function defaults() {
     donations: SEED_DONATIONS.map(d => ({ ...d })), pledges: SEED_PLEDGES.map(p => ({ ...p })), volunteers: [], drives: [], polls: defaultPolls(),
     weekPlans: {}, dayProofs: [], presentation: { photos: [], videoFileId: null },
     sevas: DEFAULT_SEVAS.map(s => ({ ...s, bookings: s.id === 'seva8' ? [{ id: 'b-gupt-ghanta', name: 'Gupt Daan 🙏', tower: '', flat: '', pledgeId: 'gupt-150k' }] : [] })), idols: DEFAULT_IDOLS.map(x => ({ ...x })),
-    coverage: { ...VISITED_DONE, ...VISITED_PART }, meta: { version: 16 },
+    coverage: { ...VISITED_DONE, ...VISITED_PART }, meta: { version: 17 },
   };
 }
 // Real figures from the fundraising deck / all-in-one brief: ₹10.50 L achieved incl. the first 3 days (₹42,306).
@@ -256,7 +264,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 16;
+const SEED_VERSION = 17;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -277,6 +285,7 @@ function migrateSeeds(s) {
     if (g && !g.bookings.some(b => b.pledgeId === 'gupt-150k')) g.bookings.push({ id: 'b-gupt-ghanta', name: 'Gupt Daan 🙏', tower: '', flat: '', pledgeId: 'gupt-150k' });
     const n = (s.idols || []).find(x => x.name === 'Nandi Ji'); if (n) Object.assign(n, { sponsor: 'Gupt Daan 🙏', note: 'Black stone murti & Pratishtha · committed, due by 10 Jan' });
   }
+  if ((s.meta?.version || 1) < 17) { s.sevas ||= []; EVENT_SEVAS.forEach(e => { if (!s.sevas.some(x => x.id === e.id)) s.sevas.push({ ...e, bookings: [] }); }); }
   if ((s.meta?.version || 1) < 16) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE, ...VISITED_PART };
   const havP = new Set((s.pledges || []).map(p => p.id));
   SEED_PLEDGES.filter(p => !havP.has(p.id)).forEach(p => (s.pledges ||= []).push({ ...p }));
@@ -1485,6 +1494,16 @@ function sevaContact() {
       <a class="btn sm" href="${SITE_URL}#seva" target="_blank" rel="noopener">🌐 ${SITE_URL.replace(/^https:\/\//, '').replace(/\/$/, '')}</a>
     </div></div>`;
 }
+function sevaRows(list) {
+  return list.map(x => {
+      const v = sevaVal(x), left = x.slots - x.bookings.length;
+      return `<tr><td data-label="Seva"><b>${esc(x.name)}</b>${v.parts.length ? `<div class="small muted">Share in parts: ${v.parts.map(a => lakh(a)).join(' · ')}</div>` : ''}</td>
+        <td class="r" data-label="Offering">${inr(x.amount)}${x.slots > 1 ? ` each · ${x.slots}` : ''}</td>
+        <td data-label="Progress"><div class="seva-prog"><span class="pbar ${v.open ? '' : 'good'}"><span style="width:${v.pct}%"></span></span><span class="small">${v.open ? (v.booked ? `${lakh(v.booked)} booked · <b>${lakh(v.open)} open</b>` : `<b>Open</b> · ${lakh(v.total)}`) : '✅ Fully sponsored'}</span></div></td>
+        <td data-label="Sponsors"><div class="chips">${x.bookings.map(b => `<span class="chip vol">${esc(b.name)}${b.amount && +b.amount < x.amount ? ` · ${lakh(+b.amount)}` : ''}${b.flat ? ` · ${esc(b.tower)} ${esc(b.flat)}` : ''} ${bookingPaid(b) ? '✓' : '⏳'}<button data-act="unbookSeva" data-seva="${x.id}" data-b="${b.id}" title="Cancel booking">×</button></span>`).join('') || '<span class="muted small">—</span>'}</div></td>
+        <td data-label=""><div class="row-actions">${v.open && sevaOpen() ? `<button class="btn sm primary" data-act="chooseSeva" data-seva="${x.id}">🙏 Choose this seva</button>` : ''}${v.open && left > 0 ? `<button class="btn sm" data-act="bookSeva" data-seva="${x.id}">Book</button>` : ''}<button class="btn sm icon" data-act="editSeva" data-seva="${x.id}" title="Edit">✏️</button></div></td></tr>`;
+  }).join('');
+}
 RENDER.seva = () => {
   const k = sevaStats(), st = S.settings;
   return `
@@ -1497,16 +1516,14 @@ RENDER.seva = () => {
   </section>
   <section class="card"><div class="card-h"><h2>Dedicate a part of Mahadev's home</h2><span class="muted small">${ADMIN ? 'Booking creates a pledge (or a collection if paid now). A part booking covers only its amount.' : 'Tap “Choose this seva” to send your choice to ' + esc(st.auditName)}</span></div>
     <div class="table-wrap"><table class="rtable seva-table"><thead><tr><th>Temple architectural seva</th><th class="r">Offering</th><th>Progress</th><th>Sponsors</th><th></th></tr></thead><tbody>
-    ${(S.sevas || []).map(x => {
-      const v = sevaVal(x), left = x.slots - x.bookings.length;
-      return `<tr><td data-label="Seva"><b>${esc(x.name)}</b>${v.parts.length ? `<div class="small muted">Share in parts: ${v.parts.map(a => lakh(a)).join(' · ')}</div>` : ''}</td>
-        <td class="r" data-label="Offering">${inr(x.amount)}${x.slots > 1 ? ` each · ${x.slots}` : ''}</td>
-        <td data-label="Progress"><div class="seva-prog"><span class="pbar ${v.open ? '' : 'good'}"><span style="width:${v.pct}%"></span></span><span class="small">${v.open ? (v.booked ? `${lakh(v.booked)} booked · <b>${lakh(v.open)} open</b>` : `<b>Open</b> · ${lakh(v.total)}`) : '✅ Fully sponsored'}</span></div></td>
-        <td data-label="Sponsors"><div class="chips">${x.bookings.map(b => `<span class="chip vol">${esc(b.name)}${b.amount && +b.amount < x.amount ? ` · ${lakh(+b.amount)}` : ''}${b.flat ? ` · ${esc(b.tower)} ${esc(b.flat)}` : ''} ${bookingPaid(b) ? '✓' : '⏳'}<button data-act="unbookSeva" data-seva="${x.id}" data-b="${b.id}" title="Cancel booking">×</button></span>`).join('') || '<span class="muted small">—</span>'}</div></td>
-        <td data-label=""><div class="row-actions">${v.open && sevaOpen() ? `<button class="btn sm primary" data-act="chooseSeva" data-seva="${x.id}">🙏 Choose this seva</button>` : ''}${v.open && left > 0 ? `<button class="btn sm" data-act="bookSeva" data-seva="${x.id}">Book</button>` : ''}<button class="btn sm icon" data-act="editSeva" data-seva="${x.id}" title="Edit">✏️</button></div></td></tr>`;
-    }).join('')}</tbody></table></div>
+    ${sevaRows((S.sevas || []).filter(x => x.group !== 'event'))}</tbody></table></div>
     <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addSeva">+ Add seva item</button><button class="btn sm wa" data-act="shareSevas">💬 Share open slots</button><a class="btn sm" href="assets/seva-slide.jpg" download="Temple-seva-slide.jpg">🖼 Download seva slide</a></div>
     ${sevaContact()}
+  </section>
+  <section class="card"><div class="card-h"><h2>🪔 Prana Pratishtha Mahotsav sevas · ${fmtLong(st.deadline)}</h2><span class="muted small">Sponsor a part of the celebration · ₹1 lakh each · instalments welcome</span></div>
+    <div class="table-wrap"><table class="rtable seva-table"><thead><tr><th>Mahotsav seva</th><th class="r">Offering</th><th>Progress</th><th>Sponsors</th><th></th></tr></thead><tbody>
+    ${sevaRows((S.sevas || []).filter(x => x.group === 'event'))}</tbody></table></div>
+    <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><a class="btn sm" href="assets/mahotsav-seva-slide.jpg" download="Prana-Pratishtha-seva-slide.jpg">🖼 Download Mahotsav seva slide</a></div>
   </section>
   <div class="grid-2">
     <section class="card"><h2>Deity sevas & sponsors</h2><div class="rem-list">${(S.idols || []).map(x => `<div class="rem"><div><div class="who">${esc(x.name)}${x.amount ? ` · ${inr(x.amount)}` : ''}</div><div class="meta">${x.note ? esc(x.note) + ' · ' : ''}${x.sponsor ? `Sponsored by <b>${esc(x.sponsor)}</b>` : 'Open for sponsorship — contact the Temple Committee'}</div></div>
@@ -2381,7 +2398,9 @@ const ACTIONS = {
   chooseSeva: ds => sevaChoiceForm(ds.seva),
   shareSevas: () => {
     const open = S.sevas.map(x => [x, sevaVal(x)]).filter(([, v]) => v.open);
-    openWA('', `🔱 *Dedicate a part of Mahadev's home* — ${S.settings.temple}\n⏳ First come, first served · booking closes on *${fmtD(SEVA_FREEZE)}*\n\n${open.map(([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`).join('\n')}\n\nBig sevas can be shared in parts (₹1 L, 2 L, 3 L, 4 L) and paid in instalments, not all at once.\nFamily seva from ${inr(S.settings.minDonation)} • UPI: ${S.settings.upi}\n📞 To book a seva: *${S.settings.auditName} · ${fmtPhone(S.settings.auditPhone)}* (call or WhatsApp)\n🌐 See all sevas: ${siteLink()}#seva\nHar Har Mahadev 🙏`);
+    const line = ([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`;
+    const ev = open.filter(([x]) => x.group === 'event').map(line).join('\n');
+    openWA('', `🔱 *Dedicate a part of Mahadev's home* — ${S.settings.temple}\n⏳ First come, first served · booking closes on *${fmtD(SEVA_FREEZE)}*\n\n${open.filter(([x]) => x.group !== 'event').map(([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`).join('\n')}${ev ? `\n\n🪔 *Prana Pratishtha Mahotsav sevas* (${fmtD(S.settings.deadline)}):\n${ev}` : ''}\n\nBig sevas can be shared in parts (₹1 L, 2 L, 3 L, 4 L) and paid in instalments, not all at once.\nFamily seva from ${inr(S.settings.minDonation)} • UPI: ${S.settings.upi}\n📞 To book a seva: *${S.settings.auditName} · ${fmtPhone(S.settings.auditPhone)}* (call or WhatsApp)\n🌐 See all sevas: ${siteLink()}#seva\nHar Har Mahadev 🙏`);
   },
   setIdol: ds => {
     const x = S.idols.find(v => v.id === ds.id);
