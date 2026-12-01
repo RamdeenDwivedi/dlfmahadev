@@ -701,6 +701,21 @@ function sevaCountdown() {
 }
 setInterval(() => document.querySelectorAll('[data-countdown]').forEach(e => e.textContent = sevaCountdown()), 30000);
 // Dashboard spotlight: catchy, rotating list of open sevas with a live countdown
+// Weekly progress updates (newest first). Shown on the Dashboard for everyone.
+const NEWS = [
+  { date: '2026-12-02', icon: '🚚', title: 'Great news: the carved stone is on its way!', text: 'The carved pink sandstone for our temple has left Rajasthan this week. It is expected to reach DLF Woodland Heights in the second week of December, in time for the Prana Pratishtha.' },
+  { date: '2026-11-24', icon: '🙏', title: 'Door-to-known drive', text: 'Known families in towers A, B, C, D, E and L visited; F and S in progress. Follow-ups after the 30 Nov salary day are under way.' },
+  { date: '2026-11-15', icon: '🛕', title: 'Foundation complete · Shivling arrived', text: 'The temple foundation is 100% complete and the Narmadeshwar Shivling has arrived.' },
+];
+function newsCard() {
+  const [n, ...older] = NEWS, st = S.settings;
+  return `<section class="card news">
+    <div class="news-main"><span class="news-icon" aria-hidden="true">${n.icon}</span>
+      <div><div class="eyebrow">📢 This week's update · ${fmtD(n.date)}</div><h2>${esc(n.title)}</h2><p>${esc(n.text)}</p>
+        <div class="row-actions" style="justify-content:flex-start"><button class="btn sm wa" data-act="shareNews">💬 Share this good news</button></div></div></div>
+    ${older.length ? `<details class="news-old"><summary>Earlier updates</summary>${older.map(o => `<div class="news-row"><span>${o.icon}</span><div><b>${esc(o.title)}</b> <span class="muted small">· ${fmtD(o.date)}</span><div class="small">${esc(o.text)}</div></div></div>`).join('')}</details>` : ''}
+  </section>`;
+}
 function sevaSpotlight() {
   if (!sevaOpen()) return '';
   const open = (S.sevas || []).map(x => [x, sevaVal(x)]).filter(([, v]) => v.open);
@@ -809,7 +824,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -876,6 +891,7 @@ RENDER.dashboard = () => {
   return `
   ${driveAlert()}
   ${donateCard()}
+  ${newsCard()}
   ${sevaSpotlight()}
   <section class="card">
     <div class="hero-top">
@@ -924,7 +940,7 @@ RENDER.dashboard = () => {
   </section>
 
   <div class="grid-2">
-    <section class="card"><h2>Payment mix</h2>${paymentMix()}</section>
+    <section class="card"><h2>💳 How families are giving</h2>${paymentMix()}</section>
     <div class="stack">
       <section class="card admin-only"><div class="card-h"><h2>Today's drive</h2><button class="btn sm" data-act="goto" data-tab="volunteers">All drives →</button></div>${todaysDrive()}</section>
       <section class="card admin-only"><div class="card-h"><h2>Reminders due</h2><button class="btn sm" data-act="goto" data-tab="pledges">Open →</button></div>
@@ -1047,14 +1063,18 @@ function sevaMini() {
     <p class="small" style="margin:10px 0 0">${open.length ? `Idols open for sponsorship: <b>${open.map(x => esc(x.name)).join(', ')}</b>` : 'All idols sponsored 🙏'}</p>`;
 }
 function paymentMix() {
-  const by = {}; S.donations.forEach(d => by[d.mode] = (by[d.mode] || 0) + (+d.amount || 0));
-  const tot = sum(Object.values(by));
-  if (!tot) return empty('No collections yet');
-  const cls = m => m === 'UPI' ? 'upi' : m === 'Cash' ? 'cash' : 'other';
-  const full = S.donations.filter(d => d.status === 'Full').length, part = S.donations.length - full;
-  return `<div class="pbar" style="height:14px">${Object.entries(by).map(([m, v]) => `<span style="width:${pctOf(v, tot)}%;background:var(--${cls(m)})" title="${esc(m)} ${inr(v)}"></span>`).join('')}</div>
-   <div class="legend" style="margin-top:8px">${Object.entries(by).map(([m, v]) => `<span><i class="dot ${cls(m)}"></i>${esc(m)} ${inr(v)} (${pctOf(v, tot).toFixed(0)}%)</span>`).join('')}</div>
-   <p class="small muted" style="margin:8px 0 0">Paid in full: <b>${full}</b> · Part payments: <b>${part}</b></p>`;
+  const st = S.settings, T = totals(), c = cashStats();
+  const upi = sum(S.donations.filter(d => d.mode !== 'Cash').map(d => +d.amount || 0)), cash = c.total, drive = upi + cash;
+  if (!drive) return empty('No collections yet');
+  const pu = pctOf(upi, drive), pc = 100 - pu;
+  const seg = (cls, v, pct, label) => `<span class="mix-seg ${cls}" style="flex:${Math.max(pct, 0.5)}" title="${label}: ${inr(v)} (${pct.toFixed(0)}%)" tabindex="0">${pct >= 14 ? `<b>${pct.toFixed(0)}%</b>` : ''}</span>`;
+  return `<div class="mix">
+    <div class="mix-total"><span>This drive so far</span><b>${inr(drive)}</b><small>+ ${lakh(st.opening)} received before the drive = ${lakh(T.achieved)}</small></div>
+    <div class="mix-bar" role="img" aria-label="UPI ${pu.toFixed(0)} percent, cash ${pc.toFixed(0)} percent">${seg('upi', upi, pu, 'UPI / bank')}${seg('cash', cash, pc, 'Cash')}</div>
+    <div class="mix-tiles">
+      <div class="mix-tile"><i class="dot upi"></i><div><span>📱 UPI / bank</span><b>${inr(upi)}</b><small>${pu.toFixed(0)}% · straight into the temple's HDFC account</small></div></div>
+      <div class="mix-tile"><i class="dot cash"></i><div><span>💵 Cash</span><b>${inr(cash)}</b><small>${pc.toFixed(0)}% · ${c.inHand ? `${inr(c.inHand)} with ${esc(Object.keys(c.byHolder).filter(k => !/not recorded/i.test(k)).join(', ') || st.auditName)}, to deposit` : 'all deposited ✓'}</small></div></div>
+    </div></div>`;
 }
 function todaysDrive() {
   const ds = S.drives.filter(d => d.date === today());
@@ -1602,16 +1622,16 @@ RENDER.seva = () => {
     ${kpi('Idols sponsored', `${(S.idols || []).filter(x => x.sponsor).length} / ${(S.idols || []).length}`, '')}
     ${kpi('Family seva from', inr(st.minDonation), 'any amount welcome')}
   </section>
+  <section class="card"><div class="card-h"><h2>🪔 Prana Pratishtha Mahotsav sevas · ${fmtLong(st.deadline)}</h2><span class="muted small">Sponsor a part of the celebration · ₹1 lakh each · instalments welcome</span></div>
+    <div class="table-wrap"><table class="rtable seva-table"><thead><tr><th>Mahotsav seva</th><th class="r">Offering</th><th>Progress</th><th>Sponsors</th><th></th></tr></thead><tbody>
+    ${sevaRows((S.sevas || []).filter(x => x.group === 'event'))}</tbody></table></div>
+    <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><a class="btn sm" href="assets/mahotsav-seva-slide.jpg" download="Prana-Pratishtha-seva-slide.jpg">🖼 Download Mahotsav seva slide</a></div>
+  </section>
   <section class="card"><div class="card-h"><h2>Dedicate a part of Mahadev's home</h2><span class="muted small">${ADMIN ? 'Booking creates a pledge (or a collection if paid now). A part booking covers only its amount.' : 'Tap “Choose this seva” to send your choice to ' + esc(st.auditName)}</span></div>
     <div class="table-wrap"><table class="rtable seva-table"><thead><tr><th>Temple architectural seva</th><th class="r">Offering</th><th>Progress</th><th>Sponsors</th><th></th></tr></thead><tbody>
     ${sevaRows((S.sevas || []).filter(x => x.group !== 'event'))}</tbody></table></div>
     <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addSeva">+ Add seva item</button><button class="btn sm wa" data-act="shareSevas">💬 Share open slots</button><a class="btn sm" href="assets/seva-slide.jpg" download="Temple-seva-slide.jpg">🖼 Download seva slide</a></div>
     ${sevaContact()}
-  </section>
-  <section class="card"><div class="card-h"><h2>🪔 Prana Pratishtha Mahotsav sevas · ${fmtLong(st.deadline)}</h2><span class="muted small">Sponsor a part of the celebration · ₹1 lakh each · instalments welcome</span></div>
-    <div class="table-wrap"><table class="rtable seva-table"><thead><tr><th>Mahotsav seva</th><th class="r">Offering</th><th>Progress</th><th>Sponsors</th><th></th></tr></thead><tbody>
-    ${sevaRows((S.sevas || []).filter(x => x.group === 'event'))}</tbody></table></div>
-    <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><a class="btn sm" href="assets/mahotsav-seva-slide.jpg" download="Prana-Pratishtha-seva-slide.jpg">🖼 Download Mahotsav seva slide</a></div>
   </section>
   <div class="grid-2">
     <section class="card"><h2>Deity sevas & sponsors</h2><div class="rem-list">${(S.idols || []).map(x => `<div class="rem"><div><div class="who">${esc(x.name)}${x.amount ? ` · ${inr(x.amount)}` : ''}</div><div class="meta">${x.note ? esc(x.note) + ' · ' : ''}${x.sponsor ? `Sponsored by <b>${esc(x.sponsor)}</b>` : 'Open for sponsorship — contact the Temple Committee'}</div></div>
@@ -2501,6 +2521,7 @@ const ACTIONS = {
   delSeva: ds => { S.sevas = S.sevas.filter(v => v.id !== ds.seva); save(); closeModal(); render(); },
   chooseSeva: ds => sevaChoiceForm(ds.seva),
   honourAll: () => honourAllForm(),
+  shareNews: () => { const n = NEWS[0], st = S.settings, T = totals(); openWA('', `${n.icon} *${n.title}*\n${st.temple}\n\n${n.text}\n\n🙏 ${lakh(T.achieved)} of ${lakh(st.target)} received so far · Prana Pratishtha ${fmtLong(st.deadline)}\nChoose your seva or give any amount: ${siteLink()}\nHar Har Mahadev 🔱`); },
   honourFix: () => { const st = S.settings; openWA(st.auditPhone, `🙏 Correction for the temple honour roll — ${st.temple}\n\nName: \nTower & flat: \nCorrect amount: ₹\nWhat is wrong: \n\n(Please attach the receipt or UPI screenshot if you have it.) Har Har Mahadev`); },
   shareSevas: () => {
     const open = S.sevas.map(x => [x, sevaVal(x)]).filter(([, v]) => v.open);
