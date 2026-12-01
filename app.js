@@ -124,7 +124,7 @@ const DEFAULT_SEVAS = [
 ].map(([id, name, amount, slots]) => ({ id, name, amount, slots, bookings: [] }));
 const DEFAULT_IDOLS = [
   ['Narmadeshwar Shivling', 'Shri Murali ji', 0, ''], ['Ganesh Ji', 'Shri Deepak ji', 0, ''], ['Hanuman Ji', 'Gupt Daan 🙏', 0, 'Red stone murti'],
-  ['Nandi Ji', 'Gupt Daan 🙏', 100000, 'Black stone murti & Pratishtha'], ['Kartik Ji', '', 100000, 'Marble murti'], ['Mata Parvati', '', 100000, 'Marble murti'],
+  ['Nandi Ji', 'Gupt Daan 🙏', 100000, 'Black stone murti & Pratishtha · committed, due by 10 Jan'], ['Kartik Ji', '', 100000, 'Marble murti'], ['Mata Parvati', '', 100000, 'Marble murti'],
 ].map(([name, sponsor, amount, note], i) => ({ id: 'idol' + i, name, sponsor, amount, note }));
 const FILMS = {
   short: { label: '1-minute film', en: 'film-1min-en.mp4', hi: 'film-1min-hi.mp4', poster: 'poster-1min.jpg',
@@ -145,7 +145,11 @@ const SEED_DONATIONS = [
 // Receipt-book families who promised to pay after the 30 Nov salary day: [receipt no, name, tower, flat, amount (0 = not given), paid so far, note]
 const FOLLOWUPS = [["052","Mr. Harish Shankar","Tower L","123",0,0,""],["053","Neha","Tower L","112",0,0,""],["057","Mr. Amit","Tower L","091",0,0,""],["058","Mr. Sabareesan","Tower L","092",0,0,""],["059","Ayantisen","Tower L","084",0,0,""],["063","Mr. Kapil Shukla","Shops / other","—",0,0,""],["064","Mr. Vishwajit Ji","Tower L","032",0,0,""],["065","Mr. Pawan Ji","Tower L","024",0,0,""],["066","Gali Lenin Babu","Tower L","023",0,0,""],["068","Mr. Vijay Nadawade","Tower A","054",0,0,""],["072","Mr. Prithviraja","Tower A","021",0,0,""],["074","Subiksha","Tower A","012",0,0,""],["075","Shyamala","Tower A","611",0,0,""],["076","Amarjeet Singh","Tower E","911",0,0,""],["078","Nilesh Prasad","Tower C","121",0,0,""],["079","Naresh Ji","Tower C","093",0,0,""],["082","Mr. Kethan","Tower C","073",0,0,""],["083","Mr. Alok","Tower C","072",0,1000,"part"],["084","Arvind Ji","Tower C","062",0,0,""],["086","Mr. Balabhau","Tower C","052",0,0,""],["090","Mr. Basavaraj","Tower D","121",0,0,""],["092","Mr. Kowsik","Tower D","124",0,0,""],["093","Mr. Vasu","Tower D","—",0,0,""],["096","Mr. Shrikant","Tower D","101",0,0,""],["097","Shilpa","Tower D","104",0,0,""],["098","K Bujjiba","Tower D","105",0,0,""],["100","Anil Ji","Tower D","081",0,0,""],["203","Anurag Srivastava","Tower D","064",0,0,""],["209","Ajay Kumar Das","Tower S","051",5000,0,""],["211","Anishka Dubey","Tower S","011",0,0,""],["214","Mr. Sanjay Ji","Tower B","623",0,0,""],["215","Palu Ji","Tower B","822",0,0,""],["216","Mr. Tapas","Tower B","026",10000,0,""],["217","Prabhakar Pawar","Tower B","025",0,0,""],["218","Mr. Vijay","Tower B","046",0,0,""],["219","Mr. Gokul Raj","Tower B","041",0,0,""],["220","Mr. Ritabrata","Tower B","044",0,0,""],["222","Mr. Satish","Tower B","066",0,0,""],["223","Jayesh","Tower B","071",0,0,""],["224","Venketesh","Tower B","095",15000,0,"written"],["226","Elakkial","Tower B","091",0,0,""],["227","Lavanya","Tower J","062",0,0,""],["229","Ashlesha","Tower B","115",500,0,"written"],["231","Mr. Uddit Dutta","Tower B","012",0,0,""],["232","Ashwini Deshpande","Tower B","122",5100,0,""],["233","Bishvajeet Ji","Tower B","121",0,0,""],["236","Ashok Ji","Tower C","025",0,0,""],["237","Mr. Vairaagi","Tower A","012",0,0,""],["238","SRS Enterprises","Shops / other","—",5100,0,""],["239","Mr. Shivakumar","Shops / other","—",0,0,""],["240","Mr. Mahaveer","Shops / other","—",0,0,""],["241","Mr. Santosh Ji (Milk)","Shops / other","—",0,0,""],["242","Elegence Family Saloon","Shops / other","—",0,0,""],["243","Mr. Siva Ji","Tower A","041",402,0,""],["245","Mr. Ravi Keskar","Tower A","102",0,0,""],["246","Shanmugam","Tower A","091",0,0,""],["247","Mr. Yashwanth","Tower A","084",0,0,""],["248","Mr. Kirthy Kumar","Tower C","672",0,0,""],["002","Praveen","Tower C","000",0,0,""],["151","Ishita Das","Tower D","082",0,0,""],["155","Swapnil Sagar Ji","Tower C","083",0,0,""],["156","Rameshkumar","Tower C","081",0,0,""],["157","Sabindra Patel","Tower C","071",0,0,""],["159","Tamilselvan","Tower D","084",0,0,""],["160","Surekha Ji","Tower D","074",0,0,""],["161","(name not written)","Tower D","073",0,501,"part"],["162","Jay Krishna","Tower D","061",0,0,""]];
 const SEED_PLEDGES = FOLLOWUPS.map(([no, donor, tower, flat, amount, paid, note]) => ({ id: 'fu-' + no, created: 1, donor, phone: '', tower, flat, amount, paid, open: !amount, mode: 'UPI', dueDate: '2026-11-30', reminderDate: '2026-11-30', status: 'Pending',
-  notes: `Receipt ${no} · ${note === 'part' ? `paid ₹${paid.toLocaleString("en-IN")} so far, balance promised after 30 Nov` : note === 'written' ? 'amount written on receipt, not yet received' : 'promised after the 30 Nov salary day'}${amount ? '' : ' · amount not given'} · phone in the private ledger`, fromReceipt: true }));
+  notes: `Receipt ${no} · ${note === 'part' ? `paid ₹${paid.toLocaleString("en-IN")} so far, balance promised after 30 Nov` : note === 'written' ? 'amount written on receipt, not yet received' : 'promised after the 30 Nov salary day'}${amount ? '' : ' · amount not given'} · phone in the private ledger`, fromReceipt: true })).concat([
+  // 2 Dec 2026: a devotee committed ₹1,50,000 as Gupt Daan for the Temple Ghanta + Nandi Ji, to come in Dec and Jan (by 10 Jan). Never show the name.
+  { id: 'gupt-150k', created: 1, donor: 'Gupt Daan 🙏', phone: '', tower: 'Gupt Daan', flat: '—', amount: 150000, paid: 0, open: false, mode: 'UPI', dueDate: '2027-01-10', reminderDate: '2026-12-20', status: 'Pending',
+    notes: 'Temple Ghanta + Nandi Ji sponsorship, committed as Gupt Daan · due in Dec and Jan, by 10 Jan', gupt: true },
+]);
 const pBal = p => p.open ? 0 : p.amount - (p.paid || 0);
 const LETTER_TOWERS = [...'ABCDEFGHJKLMNOPQRSTUV'].map(c => `Tower ${c}`); // 21 towers, there is no Tower I
 
@@ -172,8 +176,8 @@ function defaults() {
     settings: { ...REAL_SETTINGS, minVols: 3, coordName: '', coordPhone: '', videoUrl: '', scriptEn: '', scriptHi: '' },
     donations: SEED_DONATIONS.map(d => ({ ...d })), pledges: SEED_PLEDGES.map(p => ({ ...p })), volunteers: [], drives: [], polls: defaultPolls(),
     weekPlans: {}, dayProofs: [], presentation: { photos: [], videoFileId: null },
-    sevas: DEFAULT_SEVAS.map(s => ({ ...s, bookings: [] })), idols: DEFAULT_IDOLS.map(x => ({ ...x })),
-    coverage: { ...VISITED_DONE }, meta: { version: 14 },
+    sevas: DEFAULT_SEVAS.map(s => ({ ...s, bookings: s.id === 'seva8' ? [{ id: 'b-gupt-ghanta', name: 'Gupt Daan 🙏', tower: '', flat: '', pledgeId: 'gupt-150k' }] : [] })), idols: DEFAULT_IDOLS.map(x => ({ ...x })),
+    coverage: { ...VISITED_DONE }, meta: { version: 15 },
   };
 }
 // Real figures from the fundraising deck / all-in-one brief: ₹10.50 L achieved incl. the first 3 days (₹42,306).
@@ -199,7 +203,7 @@ function migrate(s) {
   }
   SEED_DONATIONS.forEach(d => { if (!s.donations.some(x => x.id === d.id)) s.donations.push({ ...d }); });
   SEED_PLEDGES.forEach(p => { if (!s.pledges.some(x => x.id === p.id)) s.pledges.push({ ...p }); });
-  s.sevas ||= DEFAULT_SEVAS.map(x => ({ ...x, bookings: [] }));
+  s.sevas ||= DEFAULT_SEVAS.map(x => ({ ...x, bookings: x.id === 'seva8' ? [{ id: 'b-gupt-ghanta', name: 'Gupt Daan 🙏', tower: '', flat: '', pledgeId: 'gupt-150k' }] : [] }));
   s.idols ||= DEFAULT_IDOLS.map(x => ({ ...x }));
   s.coverage ||= { ...VISITED_DONE };
   s.meta = { version: 2 };
@@ -251,7 +255,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 14;
+const SEED_VERSION = 15;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -267,6 +271,11 @@ function migrateSeeds(s) {
     const d8 = (s.donations || []).find(d => d.id === 'seed-d8'); if (d8) Object.assign(d8, { donor: 'Sonali Ji (D-114), cash balance', tower: 'Tower D' });
   }
   if ((s.meta?.version || 1) < 14) (s.pledges || []).forEach(p => { const f = FOLLOWUPS.find(x => 'fu-' + x[0] === p.id); if (f && p.donor === '(name not written)') p.donor = f[1]; });
+  if ((s.meta?.version || 1) < 15) {
+    const g = (s.sevas || []).find(x => x.id === 'seva8');
+    if (g && !g.bookings.some(b => b.pledgeId === 'gupt-150k')) g.bookings.push({ id: 'b-gupt-ghanta', name: 'Gupt Daan 🙏', tower: '', flat: '', pledgeId: 'gupt-150k' });
+    const n = (s.idols || []).find(x => x.name === 'Nandi Ji'); if (n) Object.assign(n, { sponsor: 'Gupt Daan 🙏', note: 'Black stone murti & Pratishtha · committed, due by 10 Jan' });
+  }
   const havP = new Set((s.pledges || []).map(p => p.id));
   SEED_PLEDGES.filter(p => !havP.has(p.id)).forEach(p => (s.pledges ||= []).push({ ...p }));
   if ((s.meta?.version || 1) < 11) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE };
@@ -302,9 +311,9 @@ const adminPw = () => { try { return localStorage.getItem(ADMIN_PW) || ''; } cat
 // Accepted online submissions appear in every phone's totals as day totals (no names), never saved locally.
 function applyOnline(sum) {
   S.donations = S.donations.filter(d => !d.online);
-  (sum?.days || []).forEach(x => S.donations.push({ id: `online-${x.date}-${x.mode}`, online: true, consolidated: true, created: 1, date: x.date, households: x.count,
-    donor: `Resident form — ${x.count} donation${x.count === 1 ? '' : 's'}`, phone: '', tower: 'Online (resident form)', flat: '—', amount: x.amount, status: 'Full',
-    mode: x.mode, cashWith: x.mode === 'Cash' ? 'Volunteer (resident form)' : '', ref: '', collectedBy: 'Resident form', notes: 'Checked and added by the committee (shared sheet)', receiptIds: [] }));
+  (sum?.days || []).forEach(x => S.donations.push({ id: `online-${x.date}-${x.mode}-${x.cashWith || ''}`, online: true, consolidated: true, created: 1, date: x.date, households: x.count,
+    donor: `Google Sheet — ${x.count} entr${x.count === 1 ? 'y' : 'ies'}`, phone: '', tower: 'Google Sheet', flat: '—', amount: x.amount, status: 'Full',
+    mode: x.mode, cashWith: x.mode === 'Cash' ? (x.cashWith || 'Not recorded (Google Sheet)') : '', ref: '', collectedBy: 'Resident form', notes: 'Day total from the Google Sheet (Collections + accepted resident forms)', receiptIds: [] }));
 }
 try { applyOnline(JSON.parse(localStorage.getItem(ONL_KEY) || 'null')); } catch {}
 function loadOnline() {
@@ -753,7 +762,7 @@ function towerList() {
 }
 // Top 5 contributors (committee + latest WH register PDF, 26 Nov 2026). Gupt Daan donors are never named.
 const YAJMANS = [
-  { donor: 'Gupt Daan 🙏', note: 'Nandi Ji murti & Pratishtha', amount: 100000 },
+  { donor: 'Gupt Daan 🙏', note: 'Temple Ghanta & Nandi Ji sponsorship', amount: 150000, committed: 'committed · due by 10 Jan' },
   { donor: 'Shri Murali ji', note: 'Narmadeshwar Shivling', amount: 50000 },
   { donor: 'Saikat Sarkar', note: 'P-034', amount: 25001 },
   { donor: 'Sudipta Paul', note: 'E-022', amount: 21000 },
@@ -761,7 +770,7 @@ const YAJMANS = [
 ];
 function yajmanList() {
   return `<ol class="yaj">${YAJMANS.map((x, i) => `<li><span class="rank">${i + 1}</span><span><b>${esc(x.donor)}</b><small>${esc(x.note)}</small></span>
-    <span class="r"><b>${inr(x.amount)}</b>${i === 0 ? '<small>Highest contribution</small>' : ''}</span></li>`).join('')}</ol>`;
+    <span class="r"><b>${inr(x.amount)}</b>${x.committed ? `<small>${esc(x.committed)}</small>` : ''}</span></li>`).join('')}</ol>`;
 }
 function sevaMini() {
   const k = sevaStats();
