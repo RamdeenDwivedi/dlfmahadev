@@ -696,6 +696,11 @@ function sevaBanner() {
         <span><i>🧩</i><b>Share a seva</b> in parts of ₹1–4 L</span>
         <span><i>🗓️</i><b>Pay in instalments,</b> not all at once</span>
       </div>
+      <div class="sh-link">
+        <a href="${SITE_URL}#seva" target="_blank" rel="noopener">🔗 ${SITE_URL.replace(/^https:\/\//, '')}#seva</a>
+        <button type="button" class="btn sm" data-act="copySevaLink">Copy link</button>
+        <button type="button" class="btn sm wa" data-act="shareSevas">💬 Share on WhatsApp</button>
+      </div>
     </div>
     <div class="sh-side">
       <div class="spot-clock"><span>Booking closes in</span><b data-countdown>${sevaCountdown()}</b><small>${fmtD(SEVA_FREEZE)}</small></div>
@@ -894,7 +899,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'donateAmt']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'donateAmt', 'copySevaLink']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -2705,6 +2710,7 @@ const ACTIONS = {
   },
   delSeva: ds => { S.sevas = S.sevas.filter(v => v.id !== ds.seva); save(); closeModal(); render(); },
   chooseSeva: ds => sevaChoiceForm(ds.seva),
+  copySevaLink: () => copyText(SITE_URL + '#seva'),
   donateAmt: ds => { selfDonateForm(); ACTIONS.setAmt({ v: ds.v }); },
   svQuick: ds => { const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return; f.paidNow.value = ds.v; updateSevaForm(); },
   svPayNow: (ds, b) => { const f = $('#modal-body form[data-form=sevaBook2]'); if (f) saveDraft(); location.href = b.href; },

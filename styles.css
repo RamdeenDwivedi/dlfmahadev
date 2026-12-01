@@ -545,3 +545,6 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 .form label.check input[type=checkbox] { width: 20px; height: 20px; flex: none; margin: 0; }
 .sv-quick .chip { cursor: pointer; }
 .tier-pick .chip { cursor: pointer; } .tier-pick .chip:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.sh-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.sh-link a { color: #ffd76a; font-weight: 600; word-break: break-all; text-decoration: underline; text-underline-offset: 3px; }
+.sh-link .btn { background: rgba(255, 255, 255, .92); }
