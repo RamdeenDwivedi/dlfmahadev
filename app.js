@@ -821,7 +821,7 @@ RENDER.dashboard = () => {
   </div>
 
   <section class="card admin-only">
-    <div class="card-h"><h2>🏢 Tower-wise progress</h2><span class="muted small">Door-to-door coverage, money by tower and what is left to do</span></div>
+    <div class="card-h"><h2>🏢 Tower-wise progress</h2><span class="muted small">Door-to-known round (known families only), money by tower and what is left to do</span></div>
     ${towerList()}
   </section>
 
@@ -885,22 +885,22 @@ function towerList() {
   const done = rows.filter(r => r.c >= 100), part = rows.filter(r => r.c > 0 && r.c < 100), todo = rows.filter(r => !r.c);
   const tot = k => sum(rows.map(r => r[k]));
   return `<div class="tw-sum">
-      <div><b>${done.length}</b><span>towers visited<br><small>${done.map(r => r.k).join(', ') || '—'}</small></span></div>
-      <div><b>${part.length}</b><span>in progress<br><small>${part.map(r => `${r.k} ${r.c}%`).join(', ') || '—'}</small></span></div>
-      <div><b>${todo.length}</b><span>not started<br><small>${todo.map(r => r.k).join(', ') || '—'}</small></span></div>
+      <div><b>${done.length}</b><span>towers: known families visited<br><small>${done.map(r => r.k).join(', ') || '—'}</small></span></div>
+      <div><b>${part.length}</b><span>door-to-known in progress<br><small>${part.map(r => `${r.k} ${r.c}%`).join(', ') || '—'}</small></span></div>
+      <div><b>${todo.length}</b><span>towers not started<br><small>${todo.map(r => r.k).join(', ') || '—'}</small></span></div>
       <div><b>${tot('follow')}</b><span>families to follow up<br><small>${tot('revisit')} doors to revisit</small></span></div>
     </div>
-    <div class="table-wrap"><table class="rtable tw-table"><thead><tr><th>Tower</th><th>Door-to-door</th><th class="r">Drive: receipt book</th><th class="r">Before the drive</th><th class="r">Follow up</th><th class="r">Revisit</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="rtable tw-table"><thead><tr><th>Tower</th><th>Door-to-known</th><th class="r">Drive: receipt book</th><th class="r">Before the drive</th><th class="r">Follow up</th><th class="r">Revisit</th></tr></thead><tbody>
     ${rows.map(r => `<tr class="${r.c >= 100 ? '' : r.c ? 'tw-part' : 'tw-todo'}">
       <td data-label="Tower"><button class="tn link" data-act="gotoTower" data-tower="${esc(r.t)}" title="Show ${esc(r.t)} collections">${esc(r.t)}</button></td>
-      <td data-label="Door-to-door"><button class="tw-cov" data-act="setCoverage" data-tower="${esc(r.t)}" title="Set % of flats visited"><span class="pbar ${r.c >= 100 ? 'good' : ''}"><span style="width:${r.c}%"></span></span><span class="small">${r.c >= 100 ? '✅ Visited' : r.c ? r.c + '% visited' : 'Not started'}</span></button></td>
+      <td data-label="Door-to-known"><button class="tw-cov" data-act="setCoverage" data-tower="${esc(r.t)}" title="Set % of known families visited"><span class="pbar ${r.c >= 100 ? 'good' : ''}"><span style="width:${r.c}%"></span></span><span class="small">${r.c >= 100 ? '✅ Known families visited' : r.c ? r.c + '% of known families' : 'Not started'}</span></button></td>
       <td class="r" data-label="Drive: receipt book">${r.paid ? `<b>${inr(r.paid)}</b><div class="small muted">${r.paidN} famil${r.paidN === 1 ? 'y' : 'ies'}</div>` : '<span class="muted">—</span>'}</td>
       <td class="r" data-label="Before the drive">${r.before ? `${inr(r.before)}<div class="small muted">${r.beforeN} famil${r.beforeN === 1 ? 'y' : 'ies'}</div>` : '<span class="muted">—</span>'}</td>
       <td class="r" data-label="Follow up">${r.follow ? `<button class="badge warn link" data-act="goto" data-tab="pledges" title="Open pledges">🔔 ${r.follow}</button>` : '<span class="muted">—</span>'}</td>
       <td class="r" data-label="Revisit">${r.revisit ? `<button class="badge accent link" data-act="goto" data-tab="volunteers" title="Door-to-door status">🚪 ${r.revisit}</button>` : '<span class="muted">—</span>'}</td></tr>`).join('')}
     <tr class="tw-total"><td><b>Total</b></td><td></td><td class="r"><b>${inr(tot('paid'))}</b><div class="small muted">${tot('paidN')} families</div></td><td class="r"><b>${inr(tot('before'))}</b><div class="small muted">${tot('beforeN')} families</div></td><td class="r"><b>${tot('follow')}</b></td><td class="r"><b>${tot('revisit')}</b></td></tr>
     </tbody></table></div>
-    <p class="hint" style="margin-top:8px">Drive money by tower comes from the receipt book (paid receipts with a flat). UPI payments without a flat, cash totals and Google Sheet entries are in the overall total but not split by tower. Tap a visited bar to change its %. Revisit counts come from the visit sheets (towers ${V ? Object.keys(V.towers).join(', ') : '…'}).</p>`;
+    <p class="hint" style="margin-top:8px">Drive money by tower comes from the receipt book (paid receipts with a flat). UPI payments without a flat, cash totals and Google Sheet entries are in the overall total but not split by tower. So far the drive has visited <b>known families only (door-to-known)</b>; a full door-to-door round of every flat has not started in any tower. Tap a bar to change its %. Revisit counts come from the visit sheets (towers ${V ? Object.keys(V.towers).join(', ') : '…'}).</p>`;
 }
 // Top 5 contributors (committee + latest WH register PDF, 26 Nov 2026). Gupt Daan donors are never named.
 const YAJMANS = [
@@ -1473,7 +1473,7 @@ RENDER.seva = () => {
         <td data-label="Sponsors"><div class="chips">${x.bookings.map(b => `<span class="chip vol">${esc(b.name)}${b.flat ? ` · ${esc(b.tower)} ${esc(b.flat)}` : ''} ${bookingPaid(b) ? '✓' : '⏳'}<button data-act="unbookSeva" data-seva="${x.id}" data-b="${b.id}" title="Cancel booking">×</button></span>`).join('') || '<span class="muted small">—</span>'}</div></td>
         <td data-label=""><div class="row-actions">${left ? `<button class="btn sm primary" data-act="bookSeva" data-seva="${x.id}">Book slot</button>` : ''}<button class="btn sm icon" data-act="editSeva" data-seva="${x.id}" title="Edit">✏️</button></div></td></tr>`;
     }).join('')}</tbody></table></div>
-    <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addSeva">+ Add seva item</button><button class="btn sm wa" data-act="shareSevas">💬 Share open slots</button></div>
+    <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addSeva">+ Add seva item</button><button class="btn sm wa" data-act="shareSevas">💬 Share open slots</button><a class="btn sm" href="assets/seva-slide.jpg" download="Temple-seva-slide.jpg">🖼 Download seva slide</a></div>
     ${sevaContact()}
   </section>
   <div class="grid-2">
@@ -2301,9 +2301,9 @@ const ACTIONS = {
   },
   setCoverage: ds => {
     const cur = (S.coverage || {})[ds.tower] || 0;
-    const v = window.prompt(`What % of ${ds.tower} flats have been visited?`, cur); if (v == null) return;
+    const v = window.prompt(`Door-to-known: what % of the known families in ${ds.tower} have been visited?`, cur); if (v == null) return;
     const n = Math.max(0, Math.min(100, Math.round(+v || 0)));
-    (S.coverage ||= {})[ds.tower] = n; save(); render(); toast(`${ds.tower}: ${n}% visited`);
+    (S.coverage ||= {})[ds.tower] = n; save(); render(); toast(`${ds.tower}: ${n}% of known families visited`);
   },
   copyUpi: () => copyText(S.settings.upi),
   seek: ds => { const v = $('#film'); if (!v) return; v.currentTime = +ds.t; v.play().catch(() => {}); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
