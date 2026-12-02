@@ -603,3 +603,4 @@ h1.brand-title { margin: 0; font-size: inherit; font-weight: inherit; line-heigh
   .card.rc-wrap { border: 0 !important; box-shadow: none !important; padding: 0 !important; background: #fff !important; }
   .receipt-doc { border-width: 1.5px; }
 }
+.news-notice { margin: 8px 0 10px; }

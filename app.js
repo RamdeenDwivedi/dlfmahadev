@@ -714,7 +714,8 @@ setInterval(() => document.querySelectorAll('[data-countdown]').forEach(e => e.t
 // Dashboard spotlight: catchy, rotating list of open sevas with a live countdown
 // Weekly progress updates (newest first). Shown on the Dashboard for everyone.
 const NEWS = [
-  { date: '2026-12-02', icon: '🚚', title: 'Our temple stone is on its way!', text: 'The carved pink sandstone has left Rajasthan. Arriving in the 2nd week of December.' },
+  { date: '2026-12-02', icon: '🚚', title: 'Our temple stone is on its way!', text: 'The carved pink sandstone has left Rajasthan. Arriving in the 2nd week of December.',
+    notice: 'Meeting for all members: once the stone arrives, the Temple Committee will call a meeting of all members. Date, time and venue will be shared here and on WhatsApp.' },
   { date: '2026-11-24', icon: '🙏', title: 'Door-to-known drive', text: 'Known families in towers A, B, C, D, E and L visited; F and S in progress. Follow-ups after the 30 Nov salary day are under way.' },
   { date: '2026-11-15', icon: '🛕', title: 'Foundation complete · Shivling arrived', text: 'The temple foundation is 100% complete and the Narmadeshwar Shivling has arrived.' },
 ];
@@ -722,7 +723,7 @@ function newsCard() {
   const [n, ...older] = NEWS, st = S.settings;
   return `<section class="card news">
     <div class="news-main"><span class="news-icon" aria-hidden="true">${n.icon}</span>
-      <div><div class="eyebrow">📢 This week's update · ${fmtD(n.date)}</div><h2>${esc(n.title)}</h2><p>${esc(n.text)}</p>
+      <div><div class="eyebrow">📢 This week's update · ${fmtD(n.date)}</div><h2>${esc(n.title)}</h2><p>${esc(n.text)}</p>${n.notice ? `<div class="callout info news-notice">📣 <b>${esc(n.notice.split(':')[0])}:</b>${esc(n.notice.slice(n.notice.indexOf(':') + 1))}</div>` : ''}
         <div class="row-actions" style="justify-content:flex-start"><button class="btn sm wa" data-act="shareNews">💬 Share this good news</button></div></div></div>
     ${older.length ? `<details class="news-old"><summary>Earlier updates</summary>${older.map(o => `<div class="news-row"><span>${o.icon}</span><div><b>${esc(o.title)}</b> <span class="muted small">· ${fmtD(o.date)}</span><div class="small">${esc(o.text)}</div></div></div>`).join('')}</details>` : ''}
   </section>`;
@@ -2859,7 +2860,7 @@ const ACTIONS = {
   svQuick: ds => { const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return; f.paidNow.value = ds.v; updateSevaForm(); },
   svPayNow: (ds, b) => { const f = $('#modal-body form[data-form=sevaBook2]'); if (f) saveDraft(); location.href = b.href; },
   honourAll: () => honourAllForm(),
-  shareNews: () => { const n = NEWS[0], st = S.settings, T = totals(); openWA('', `${n.icon} *${n.title}*\n${st.temple}\n\n${n.text}\n\n🙏 ${lakh(T.achieved)} of ${lakh(st.target)} received so far · Prana Pratishtha ${fmtLong(st.deadline)}* (date to be confirmed)\nChoose your seva or give any amount: ${siteLink()}\nHar Har Mahadev 🔱`); },
+  shareNews: () => { const n = NEWS[0], st = S.settings, T = totals(); openWA('', `${n.icon} *${n.title}*\n${st.temple}\n\n${n.text}${n.notice ? `\n\n📣 *${n.notice.split(':')[0]}:*${n.notice.slice(n.notice.indexOf(':') + 1)}` : ''}\n\n🙏 ${lakh(T.achieved)} of ${lakh(st.target)} received so far · Prana Pratishtha ${fmtLong(st.deadline)}* (date to be confirmed)\nChoose your seva or give any amount: ${siteLink()}\nHar Har Mahadev 🔱`); },
   honourFix: () => { const st = S.settings; openWA(st.auditPhone, `🙏 Correction for the temple honour roll — ${st.temple}\n\nName: \nTower & flat: \nCorrect amount: ₹\nWhat is wrong: \n\n(Please attach the receipt or UPI screenshot if you have it.) Har Har Mahadev`); },
   shareSevas: () => {
     const open = S.sevas.map(x => [x, sevaVal(x)]).filter(([, v]) => v.open);
