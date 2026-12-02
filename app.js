@@ -931,8 +931,8 @@ let tab = tabOk(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard';
 
 function renderHeader() {
   const st = S.settings, T = totals();
-  $('#brand-title').textContent = `${st.temple} · Seva Drive`;
-  $('#brand-sub').textContent = `ॐ नमः शिवाय · ${st.society}${st.homes ? ` · ${st.homes} homes` : ''} · Prana Pratishtha ${fmtLong(st.deadline)}* (date subject to change)`;
+  $('#brand-title').textContent = `${st.temple}* · Seva Drive`;
+  $('#brand-sub').textContent = `ॐ नमः शिवाय · ${st.society}${st.homes ? ` · ${st.homes} homes` : ''} · Prana Pratishtha ${fmtLong(st.deadline)}* · *Temple name and date subject to change`;
   $('#top-progress').innerHTML = `<div><b>${lakh(T.achieved)}</b> of ${lakh(st.target)} · ${T.pct.toFixed(1)}% · <b>${T.daysLeft}</b> days left</div>
     <div class="pbar"><span class="seg-open" style="width:${pctOf(st.opening, st.target)}%"></span><span class="seg-col" style="width:${pctOf(T.collected, st.target)}%"></span></div>`;
   const due = duePledges().length;
@@ -958,7 +958,7 @@ function render() {
 }
 function viewFooter() {
   return `<footer class="view-foot">${ADMIN ? `You are in the <b>admin view</b> on this phone. <button class="btn sm" data-act="adminLogout">Switch to public view</button>`
-    : `Har Har Mahadev 🙏 · Questions? WhatsApp ${esc(S.settings.auditName)} · ${esc(fmtPhone(S.settings.auditPhone))} · <button class="link small" data-act="askReceipt">Get my receipt</button> · <button class="link small" data-act="adminLogin">Committee login</button><br><span class="small muted">* Prana Pratishtha date (15 December 2026) is to be confirmed and subject to change.</span>`}</footer>`;
+    : `Har Har Mahadev 🙏 · Questions? WhatsApp ${esc(S.settings.auditName)} · ${esc(fmtPhone(S.settings.auditPhone))} · <button class="link small" data-act="askReceipt">Get my receipt</button> · <button class="link small" data-act="adminLogin">Committee login</button><br><span class="small muted">* Temple name and Prana Pratishtha date (15 December 2026) are to be confirmed and subject to change.</span>`}</footer>`;
 }
 function go(t) { if (!tabOk(t)) t = 'dashboard'; tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo({ top: 0 }); }
 
