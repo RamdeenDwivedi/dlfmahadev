@@ -109,7 +109,7 @@ const SMALL_TIERS = [501, 1101, 2101, 3101];   // any amount is welcome
 const TIERS = [5101, 11001, 15001, 21001, 51001, 100001, 110001, 121001, 131001, 141001, 151001, 200001];
 const ROADMAP = [
   ['Release advances', 'Lock Rajasthan stone dispatch'], ['Site readiness', 'Book crane for the Shilpi team'],
-  ['Stone erection', 'Sanctum & Shikhara assembly'], ['Prana Pratishtha', 'Consecration on 15 December 2026'],
+  ['Stone erection', 'Sanctum & Shikhara assembly'], ['Prana Pratishtha', 'Consecration on 15 December 2026* (date to be confirmed)'],
 ];
 const EV = 'assets/evidence/';
 const EVIDENCE = [
@@ -138,7 +138,7 @@ const DEFAULT_IDOLS = [
 ].map(([name, sponsor, amount, note], i) => ({ id: 'idol' + i, name, sponsor, amount, note }));
 const FILMS = {
   short: { label: '1-minute film', en: 'film-1min-en.mp4', hi: 'film-1min-hi.mp4', poster: 'poster-1min.jpg',
-    chapters: [[0, 'Om Namah Shivaya'], [5, 'DLF Woodland Heights'], [10, 'Our festivals'], [15, 'Bhoomi pujan'], [20, 'Foundation 100% complete'], [25, 'Rajasthan pink sandstone'], [30, 'Prana Pratishtha · 15 Dec'], [35, 'Where we stand'], [40, 'Families coming forward'], [45, 'Choose your offering'], [50, 'Sponsor a seva'], [55, 'Scan & give']] },
+    chapters: [[0, 'Om Namah Shivaya'], [5, 'DLF Woodland Heights'], [10, 'Our festivals'], [15, 'Bhoomi pujan'], [20, 'Foundation 100% complete'], [25, 'Rajasthan pink sandstone'], [30, 'Prana Pratishtha · 15 Dec*'], [35, 'Where we stand'], [40, 'Families coming forward'], [45, 'Choose your offering'], [50, 'Sponsor a seva'], [55, 'Scan & give']] },
   full: { label: 'Full film (~7 min)', en: 'film-full-en.mp4', hi: 'film-full-hi.mp4', poster: 'poster-full.jpg', hiScale: 443.2 / 433.5,
     chapters: [[0, '3,000+ residents. One heart.'], [30, 'Where there is no temple, there is no dharma'], [60, 'The divine vision'], [90, 'Every festival, one family'], [150, 'Standing proud, together'], [180, 'Cultural nights'], [210, 'Our vision'], [240, 'What we are building'], [270, 'Road to 15 December'], [300, 'Every contribution is a seva'], [330, 'Our volunteers'], [360, 'How we honour donors'], [390, 'Tan · Man · Dhan — join the Temple Committee']] },
 };
@@ -836,7 +836,7 @@ function tplVars(extra = {}) {
   const T = totals(), st = S.settings;
   return {
     society: st.society, temple: st.temple, target: lakh(st.target), achieved: lakh(T.achieved), remaining: lakh(T.remaining),
-    pct: T.pct.toFixed(1), deadline: fmtLong(st.deadline), daysLeft: T.daysLeft, min: inr(st.minDonation),
+    pct: T.pct.toFixed(1), deadline: fmtLong(st.deadline) + '* (date to be confirmed)', daysLeft: T.daysLeft, min: inr(st.minDonation),
     upi: st.upi || 'society UPI', coord: st.coordName || 'Temple Seva Team', homes: st.homes || '', builtPct: st.builtPct ?? '', ...extra,
   };
 }
@@ -931,7 +931,7 @@ let tab = tabOk(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard';
 function renderHeader() {
   const st = S.settings, T = totals();
   $('#brand-title').textContent = `${st.temple} · Seva Drive`;
-  $('#brand-sub').textContent = `ॐ नमः शिवाय · ${st.society}${st.homes ? ` · ${st.homes} homes` : ''} · Prana Pratishtha ${fmtLong(st.deadline)}`;
+  $('#brand-sub').textContent = `ॐ नमः शिवाय · ${st.society}${st.homes ? ` · ${st.homes} homes` : ''} · Prana Pratishtha ${fmtLong(st.deadline)}* (date subject to change)`;
   $('#top-progress').innerHTML = `<div><b>${lakh(T.achieved)}</b> of ${lakh(st.target)} · ${T.pct.toFixed(1)}% · <b>${T.daysLeft}</b> days left</div>
     <div class="pbar"><span class="seg-open" style="width:${pctOf(st.opening, st.target)}%"></span><span class="seg-col" style="width:${pctOf(T.collected, st.target)}%"></span></div>`;
   const due = duePledges().length;
@@ -957,7 +957,7 @@ function render() {
 }
 function viewFooter() {
   return `<footer class="view-foot">${ADMIN ? `You are in the <b>admin view</b> on this phone. <button class="btn sm" data-act="adminLogout">Switch to public view</button>`
-    : `Har Har Mahadev 🙏 · Questions? WhatsApp ${esc(S.settings.auditName)} · ${esc(fmtPhone(S.settings.auditPhone))} · <button class="link small" data-act="askReceipt">Get my receipt</button> · <button class="link small" data-act="adminLogin">Committee login</button>`}</footer>`;
+    : `Har Har Mahadev 🙏 · Questions? WhatsApp ${esc(S.settings.auditName)} · ${esc(fmtPhone(S.settings.auditPhone))} · <button class="link small" data-act="askReceipt">Get my receipt</button> · <button class="link small" data-act="adminLogin">Committee login</button><br><span class="small muted">* Prana Pratishtha date (15 December 2026) is to be confirmed and subject to change.</span>`}</footer>`;
 }
 function go(t) { if (!tabOk(t)) t = 'dashboard'; tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo({ top: 0 }); }
 
@@ -1663,7 +1663,7 @@ RENDER.film = () => {
       <li><b>Already happening.</b> Foundation ${st.foundationPct}% complete near the L–M–N–P towers; the Narmadeshwar Shivling has arrived; the carved pink sandstone has left Rajasthan and arrives in the 2nd week of December.</li>
       <li><b>Every festival, one family.</b> Ratha Yatra, Ganesh Chaturthi, Onam, Chhath, Rajyotsava — the temple becomes our home for all of them.</li>
       <li><b>Where we stand.</b> ${lakh(T.achieved)} received (${T.pct.toFixed(0)}%) — ${lakh(T.remaining)} more needed to complete Mahadev's home.</li>
-      <li><b>Prana Pratishtha on ${fmtLong(st.deadline)}.</b> “The temple does not belong to us. We belong to the temple.”</li>
+      <li><b>Prana Pratishtha on ${fmtLong(st.deadline)}*.</b> “The temple does not belong to us. We belong to the temple.”</li>
     </ul></section>
     <section class="card film-cta"><h2>Moved by the film? Be part of it 🙏</h2>
       <p class="muted" style="margin-top:0">Give any amount from ${inr(st.minDonation)}, or dedicate a seva in your family's name, booking closes ${fmtD(SEVA_FREEZE)}.</p>
@@ -1865,7 +1865,7 @@ RENDER.seva = () => {
     ${kpi('Idols sponsored', `${(S.idols || []).filter(x => x.sponsor).length} / ${(S.idols || []).length}`, '')}
     ${kpi('Family seva from', inr(st.minDonation), 'any amount welcome')}
   </section>
-  <section class="card"><div class="card-h"><h2>🪔 Prana Pratishtha Mahotsav sevas · ${fmtLong(st.deadline)}</h2><span class="muted small">Sponsor a part of the celebration · ₹1 lakh each · instalments welcome</span></div>
+  <section class="card"><div class="card-h"><h2>🪔 Prana Pratishtha Mahotsav sevas · ${fmtLong(st.deadline)}*</h2><span class="muted small">Sponsor a part of the celebration · ₹1 lakh each · instalments welcome · <i>* date to be confirmed, subject to change</i></span></div>
     <div class="table-wrap"><table class="rtable seva-table"><thead><tr><th>Mahotsav seva</th><th class="r">Offering</th><th>Progress</th><th>Sponsors</th><th></th></tr></thead><tbody>
     ${sevaRows((S.sevas || []).filter(x => x.group === 'event'))}</tbody></table></div>
     <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><a class="btn sm" href="assets/mahotsav-seva-slide.jpg" download="Prana-Pratishtha-seva-slide.jpg">🖼 Download Mahotsav seva slide</a></div>
@@ -2138,7 +2138,7 @@ RENDER.script = () => {
     <section class="card"><h2>Project & funding status</h2><div class="stack" style="gap:10px">
       ${[['Foundation completed', st.foundationPct], ['Overall temple built', st.builtPct], [`Funds received (${lakh(totals().achieved)} of ${lakh(st.target)})`, totals().pct]].filter(x => x[1] != null && x[1] !== '').map(([l, v]) => `<div class="opt"><div class="opt-h"><span>${l}</span><b>${(+v).toFixed(0)}%</b></div><div class="pbar ${+v >= 100 ? 'good' : ''}"><span style="width:${pctOf(+v, 100)}%"></span></div></div>`).join('')}
     </div></section>
-    <section class="card"><h2>Road to 15 December</h2><ol class="road">${ROADMAP.map(([t, d], i) => `<li><span class="n">0${i + 1}</span><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ol></section>
+    <section class="card"><h2>Road to 15 December*</h2><ol class="road">${ROADMAP.map(([t, d], i) => `<li><span class="n">0${i + 1}</span><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ol><p class="hint">* Prana Pratishtha date to be confirmed — subject to change.</p></section>
   </div>
   <section class="card"><div class="card-h"><h2>Progress evidence</h2><button class="btn sm primary" data-act="slideshow">▶ Slideshow (${evidenceItems().length})</button></div>
     ${(() => { let k = 0; return EVIDENCE.map(([group, list]) => `<h3 style="margin:14px 0 8px">${group}</h3><div class="gallery">${list.map(([f, cap]) => { const i = k++; return `<figure><button type="button" class="thumb" data-act="slideshow" data-i="${i}"><img src="${EV + f}" alt="${esc(cap)}" loading="lazy"></button><figcaption class="small muted">${esc(cap)}</figcaption></figure>`; }).join('')}</div>`).join(''); })()}
@@ -2859,13 +2859,13 @@ const ACTIONS = {
   svQuick: ds => { const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return; f.paidNow.value = ds.v; updateSevaForm(); },
   svPayNow: (ds, b) => { const f = $('#modal-body form[data-form=sevaBook2]'); if (f) saveDraft(); location.href = b.href; },
   honourAll: () => honourAllForm(),
-  shareNews: () => { const n = NEWS[0], st = S.settings, T = totals(); openWA('', `${n.icon} *${n.title}*\n${st.temple}\n\n${n.text}\n\n🙏 ${lakh(T.achieved)} of ${lakh(st.target)} received so far · Prana Pratishtha ${fmtLong(st.deadline)}\nChoose your seva or give any amount: ${siteLink()}\nHar Har Mahadev 🔱`); },
+  shareNews: () => { const n = NEWS[0], st = S.settings, T = totals(); openWA('', `${n.icon} *${n.title}*\n${st.temple}\n\n${n.text}\n\n🙏 ${lakh(T.achieved)} of ${lakh(st.target)} received so far · Prana Pratishtha ${fmtLong(st.deadline)}* (date to be confirmed)\nChoose your seva or give any amount: ${siteLink()}\nHar Har Mahadev 🔱`); },
   honourFix: () => { const st = S.settings; openWA(st.auditPhone, `🙏 Correction for the temple honour roll — ${st.temple}\n\nName: \nTower & flat: \nCorrect amount: ₹\nWhat is wrong: \n\n(Please attach the receipt or UPI screenshot if you have it.) Har Har Mahadev`); },
   shareSevas: () => {
     const open = S.sevas.map(x => [x, sevaVal(x)]).filter(([, v]) => v.open);
     const line = ([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`;
     const ev = open.filter(([x]) => x.group === 'event').map(line).join('\n');
-    openWA('', `🔱 *Dedicate a part of Mahadev's home* — ${S.settings.temple}\n⏳ First come, first served · booking closes on *${fmtD(SEVA_FREEZE)}*\n\n${open.filter(([x]) => x.group !== 'event').map(([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`).join('\n')}${ev ? `\n\n🪔 *Prana Pratishtha Mahotsav sevas* (${fmtD(S.settings.deadline)}):\n${ev}` : ''}\n\nBig sevas can be shared in parts (₹1 L, 2 L, 3 L, 4 L) and paid in instalments, not all at once.\nFamily seva from ${inr(S.settings.minDonation)} • UPI: ${S.settings.upi}\n📞 To book a seva: *${S.settings.auditName} · ${fmtPhone(S.settings.auditPhone)}* (call or WhatsApp)\n🌐 See all sevas: ${siteLink()}#seva\nHar Har Mahadev 🙏`);
+    openWA('', `🔱 *Dedicate a part of Mahadev's home* — ${S.settings.temple}\n⏳ First come, first served · booking closes on *${fmtD(SEVA_FREEZE)}*\n\n${open.filter(([x]) => x.group !== 'event').map(([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`).join('\n')}${ev ? `\n\n🪔 *Prana Pratishtha Mahotsav sevas* (${fmtD(S.settings.deadline)}, date to be confirmed):\n${ev}` : ''}\n\nBig sevas can be shared in parts (₹1 L, 2 L, 3 L, 4 L) and paid in instalments, not all at once.\nFamily seva from ${inr(S.settings.minDonation)} • UPI: ${S.settings.upi}\n📞 To book a seva: *${S.settings.auditName} · ${fmtPhone(S.settings.auditPhone)}* (call or WhatsApp)\n🌐 See all sevas: ${siteLink()}#seva\nHar Har Mahadev 🙏`);
   },
   setIdol: ds => {
     const x = S.idols.find(v => v.id === ds.id);
