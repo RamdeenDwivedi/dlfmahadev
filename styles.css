@@ -604,3 +604,5 @@ h1.brand-title { margin: 0; font-size: inherit; font-weight: inherit; line-heigh
   .receipt-doc { border-width: 1.5px; }
 }
 .news-notice { margin: 8px 0 10px; }
+.news-imgs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 10px 0; }
+.news-imgs img { width: 100%; height: auto; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; display: block; }

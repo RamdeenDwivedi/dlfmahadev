@@ -60,7 +60,7 @@ function download(name, data, type) {
 const DEFAULT_SCRIPT_EN = `Om Namah Shivaya / Har Har Mahadev 🙏
 We are from the {temple} seva team of {society} — your neighbours here in the society.
 
-Why we are here: {temple} is coming up inside our own society, beside Towers L–T. The sacred Narmadeshwar Shivling has already arrived on site, the foundation is 100% complete, and the hand-carved pink sandstone pillars and Shikhara are ready in Rajasthan. Prana Pratishtha date is yet to be confirmed. We are meeting Hindu families of our society who wish to be part of this seva.
+Why we are here: {temple} is coming up inside our own society, beside Towers L–T. The sacred Narmadeshwar Shivling has already arrived on site, the foundation is 100% complete, and the hand-carved pink sandstone has arrived from Rajasthan and the shilpkars have started work. Prana Pratishtha date is yet to be confirmed. We are meeting Hindu families of our society who wish to be part of this seva.
 
 Progress so far: {achieved} of our {target} goal has been received ({pct}%). We need {remaining} more through this door-to-door seva drive — {daysLeft} days to go.
 
@@ -75,7 +75,7 @@ Thank you for your time. Har Har Mahadev 🙏`;
 const DEFAULT_SCRIPT_HI = `ॐ नमः शिवाय / हर हर महादेव 🙏
 हम {society} की {temple} सेवा टीम से हैं — आपके ही पड़ोसी।
 
-हमारे आने का उद्देश्य: हमारी अपनी सोसाइटी में, टावर L–T के पास, {temple} बन रहा है। पवित्र नर्मदेश्वर शिवलिंग स्थल पर आ चुका है, नींव 100% पूरी हो चुकी है, और राजस्थान में गुलाबी बलुआ पत्थर के नक्काशीदार स्तंभ व शिखर तैयार हैं। प्राण प्रतिष्ठा की तिथि अभी तय होनी है। हम उन हिन्दू परिवारों से मिल रहे हैं जो इस सेवा में योगदान देना चाहते हैं।
+हमारे आने का उद्देश्य: हमारी अपनी सोसाइटी में, टावर L–T के पास, {temple} बन रहा है। पवित्र नर्मदेश्वर शिवलिंग स्थल पर आ चुका है, नींव 100% पूरी हो चुकी है, और राजस्थान से नक्काशीदार गुलाबी बलुआ पत्थर आ चुका है और शिल्पकारों ने काम शुरू कर दिया है। प्राण प्रतिष्ठा की तिथि अभी तय होनी है। हम उन हिन्दू परिवारों से मिल रहे हैं जो इस सेवा में योगदान देना चाहते हैं।
 
 अब तक की प्रगति: कुल लक्ष्य {target} में से {achieved} ({pct}%) प्राप्त हो चुके हैं। इस घर-घर सेवा अभियान से हमें {remaining} और चाहिए — {daysLeft} दिन शेष।
 
@@ -108,8 +108,8 @@ const VISITED_PART = { 'Tower F': 50, 'Tower S': 20 };   // 2 Dec 2026: F half d
 const SMALL_TIERS = [501, 1101, 2101, 3101];   // any amount is welcome
 const TIERS = [5101, 11001, 15001, 21001, 51001, 100001, 110001, 121001, 131001, 141001, 151001, 200001];
 const ROADMAP = [
-  ['Release advances', 'Lock Rajasthan stone dispatch'], ['Site readiness', 'Book crane for the Shilpi team'],
-  ['Stone erection', 'Sanctum & Shikhara assembly'], ['Prana Pratishtha', 'Consecration · date yet to be confirmed'],
+  ['Stone arrived ✓', 'Carved sandstone on site · 11 Dec'], ['Work started ✓', 'Rajasthani shilpkars setting pillars & walls'],
+  ['Stone erection', 'Sanctum & Shikhara assembly · in progress'], ['Prana Pratishtha', 'Consecration · date yet to be confirmed'],
 ];
 const EV = 'assets/evidence/';
 const EVIDENCE = [
@@ -714,8 +714,10 @@ setInterval(() => document.querySelectorAll('[data-countdown]').forEach(e => e.t
 // Dashboard spotlight: catchy, rotating list of open sevas with a live countdown
 // Weekly progress updates (newest first). Shown on the Dashboard for everyone.
 const NEWS = [
-  { date: '2026-12-02', icon: '🚚', title: 'Our temple stone is on its way!', text: 'The carved pink sandstone has left Rajasthan. Arriving in the 2nd week of December.',
-    notice: 'Meeting for all members: once the stone arrives, the Temple Committee will call a meeting of all members. Date, time and venue will be shared here and on WhatsApp.' },
+  { date: '2026-12-11', icon: '🎉', title: 'Great news: the stone has arrived and work has begun!', text: 'The hand-carved pink sandstone from Rajasthan is now on site. Our Rajasthani karigars (shilpkars) have started raising the pillars and carved walls of Mahadev\'s home. Do come and see it. Har Har Mahadev 🙏',
+    imgs: [['assets/news/2026-12-11-stone-site.jpg', 'Carved pillars rising on site as the shilpkars set the stone'], ['assets/news/2026-12-11-carved-walls.jpg', 'Hand-carved sandstone wall panels with floral motifs']],
+    notice: 'Meeting for all members: the Temple Committee will soon call a meeting of all members. Date, time and venue will be shared here and on WhatsApp.' },
+  { date: '2026-12-02', icon: '🚚', title: 'Our temple stone is on its way!', text: 'The carved pink sandstone has left Rajasthan. Arriving in the 2nd week of December.' },
   { date: '2026-11-24', icon: '🙏', title: 'Door-to-known drive', text: 'Known families in towers A, B, C, D, E and L visited; F and S in progress. Follow-ups after the 30 Nov salary day are under way.' },
   { date: '2026-11-15', icon: '🛕', title: 'Foundation complete · Shivling arrived', text: 'The temple foundation is 100% complete and the Narmadeshwar Shivling has arrived.' },
 ];
@@ -723,7 +725,7 @@ function newsCard() {
   const [n, ...older] = NEWS, st = S.settings;
   return `<section class="card news">
     <div class="news-main"><span class="news-icon" aria-hidden="true">${n.icon}</span>
-      <div><div class="eyebrow">📢 This week's update · ${fmtD(n.date)}</div><h2>${esc(n.title)}</h2><p>${esc(n.text)}</p>${n.notice ? `<div class="callout info news-notice">📣 <b>${esc(n.notice.split(':')[0])}:</b>${esc(n.notice.slice(n.notice.indexOf(':') + 1))}</div>` : ''}
+      <div><div class="eyebrow">📢 This week's update · ${fmtD(n.date)}</div><h2>${esc(n.title)}</h2><p>${esc(n.text)}</p>${n.imgs ? `<div class="news-imgs">${n.imgs.map(([src, alt]) => `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${esc(alt)}" loading="lazy" width="640" height="480"></a>`).join('')}</div>` : ''}${n.notice ? `<div class="callout info news-notice">📣 <b>${esc(n.notice.split(':')[0])}:</b>${esc(n.notice.slice(n.notice.indexOf(':') + 1))}</div>` : ''}
         <div class="row-actions" style="justify-content:flex-start"><button class="btn sm wa" data-act="shareNews">💬 Share this good news</button></div></div></div>
     ${older.length ? `<details class="news-old"><summary>Earlier updates</summary>${older.map(o => `<div class="news-row"><span>${o.icon}</span><div><b>${esc(o.title)}</b> <span class="muted small">· ${fmtD(o.date)}</span><div class="small">${esc(o.text)}</div></div></div>`).join('')}</details>` : ''}
   </section>`;
@@ -1661,7 +1663,7 @@ RENDER.film = () => {
     <section class="card"><h2>What the film tells every family</h2><ul class="film-points">
       <li><b>One family.</b> 3,000+ residents across ${st.homes || 984} homes — every generation under one sky.</li>
       <li><b>A sacred space for every age.</b> Where little feet learn to fold in prayer, young hearts find stillness and elders sit in the evening light with Mahadev.</li>
-      <li><b>Already happening.</b> Foundation ${st.foundationPct}% complete near the L–M–N–P towers; the Narmadeshwar Shivling has arrived; the carved pink sandstone has left Rajasthan and arrives in the 2nd week of December.</li>
+      <li><b>Already happening.</b> Foundation ${st.foundationPct}% complete near the L–M–N–P towers; the Narmadeshwar Shivling has arrived; the carved pink sandstone has arrived and Rajasthani shilpkars have started setting the stone.</li>
       <li><b>Every festival, one family.</b> Ratha Yatra, Ganesh Chaturthi, Onam, Chhath, Rajyotsava — the temple becomes our home for all of them.</li>
       <li><b>Where we stand.</b> ${lakh(T.achieved)} received (${T.pct.toFixed(0)}%) — ${lakh(T.remaining)} more needed to complete Mahadev's home.</li>
       <li><b>Prana Pratishtha: date yet to be confirmed.</b> “The temple does not belong to us. We belong to the temple.”</li>
@@ -2810,7 +2812,7 @@ const ACTIONS = {
   seek: ds => { const v = $('#film'); if (!v) return; v.currentTime = +ds.t; v.play().catch(() => {}); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
   shareFilm: () => {
     const T = totals(), st = S.settings;
-    openWA('', `🔱 *${st.temple}* — ${st.society}\n\n“Where there is no temple, there is no dharma.”\n\nFoundation ${st.foundationPct}% complete · Shivling arrived · Pink sandstone being carved in Rajasthan.\n${lakh(T.achieved)} received — ${lakh(T.remaining)} more needed. Prana Pratishtha: date yet to be confirmed.\n\nGive from ${inr(st.minDonation)} or sponsor a seva. HDFC UPI: ${st.upi}\n\n🎬 Watch our temple film.\nHar Har Mahadev 🙏`);
+    openWA('', `🔱 *${st.temple}* — ${st.society}\n\n“Where there is no temple, there is no dharma.”\n\nFoundation ${st.foundationPct}% complete · Shivling arrived · Carved stone has arrived and Rajasthani shilpkars have started work.\n${lakh(T.achieved)} received — ${lakh(T.remaining)} more needed. Prana Pratishtha: date yet to be confirmed.\n\nGive from ${inr(st.minDonation)} or sponsor a seva. HDFC UPI: ${st.upi}\n\n🎬 Watch our temple film.\nHar Har Mahadev 🙏`);
   },
   bookSeva: ds => {
     const x = S.sevas.find(v => v.id === ds.seva);
