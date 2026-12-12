@@ -608,7 +608,8 @@ h1.brand-title { margin: 0; font-size: inherit; font-weight: inherit; line-heigh
 .news-imgs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 10px 0; }
 .news-imgs img { width: 100%; height: auto; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; display: block; }
 .pay-apps { margin-bottom: 10px; }
-.pay-app-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.pay-app-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.btn.copied { background: #1e7d32 !important; color: #fff !important; border-color: #1e7d32 !important; }
 .pay-app-grid .btn.app { min-height: 48px; font-weight: 700; justify-content: center; }
 .pay-app-grid .btn.app[data-app=gpay] { border-color: #1a73e8; color: #1a73e8; }
 .pay-app-grid .btn.app[data-app=phonepe] { border-color: #5f259f; color: #5f259f; }

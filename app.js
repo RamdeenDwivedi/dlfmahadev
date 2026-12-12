@@ -31,7 +31,8 @@ const ROLES = ['Coordinator', 'Team Lead', 'Volunteer', 'Accounts / Receipts', '
 const normPhone = p => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 11 && d[0] === '0') d = d.slice(1); if (d.length === 10) d = '91' + d; return d; };
 
 function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  const t = $('#toast'), dlg = document.querySelector('dialog[open]');
+  (dlg || document.body).appendChild(t); // an open modal dialog sits on top of everything, so the toast must live inside it t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600);
 }
 function openWA(phone, msg) {
@@ -46,9 +47,12 @@ const ONLINE_URL = 'https://script.google.com/macros/s/AKfycby7fJU6Dlb3-dDMm7_9e
 function siteLink() {
   return /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname : SITE_URL;
 }
-async function copyText(t) {
-  try { await navigator.clipboard.writeText(t); toast('Copied to clipboard'); }
-  catch { window.prompt('Copy this text:', t); }
+async function copyText(t, msg = 'Copied to clipboard ✓') {
+  let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch (e) {}
+  if (!ok) { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; (document.querySelector('dialog[open]') || document.body).appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); }
+  if (ok) toast(msg); else window.prompt('Copy this text:', t);
+  return ok;
 }
 function download(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
@@ -1439,7 +1443,8 @@ const draftSet = d => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d))
 const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 // simple person-to-account UPI request (no static merchant code/ref), which the UPI apps accept from a web link
 function appLink(app, amount, note) {
-  const st = S.settings, q = `pa=${String(st.upi).toLowerCase().replace(/[^a-z0-9.@_-]/g, '')}&pn=${encodeURIComponent('WHAOWACULTURAL FUND ASSOCIATION')}${amount > 0 ? `&am=${(+amount).toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent((note || 'Temple seva').slice(0, 50))}`;
+  const st = S.settings, off = st.upiQr && st.upiQr.split('?')[1];
+  const q = off ? off.replace(/(^|&)am=[^&]*/g, '') + (amount > 0 ? `&am=${(+amount).toFixed(2)}` : '') : `pa=${String(st.upi).toLowerCase().replace(/[^a-z0-9.@_-]/g, '')}&pn=${encodeURIComponent('WHAOWACULTURAL FUND ASSOCIATION')}${amount > 0 ? `&am=${(+amount).toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent((note || 'Temple seva').slice(0, 50))}`;
   return { gpay: IOS ? `gpay://upi/pay?${q}` : `tez://upi/pay?${q}`, phonepe: `phonepe://pay?${q}`, paytm: `paytmmp://pay?${q}`, upi: `upi://pay?${q}` }[app];
 }
 const ON_PHONE = IOS || /Android|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
@@ -1448,11 +1453,14 @@ function payApps(ctx) {
   return `<div class="pay-apps">
     <div class="small" style="font-weight:700;margin-bottom:6px" id="${ctx}-pay-amt">Pay</div>
     <ol class="pay-steps">
-      <li><button type="button" class="btn primary" data-act="saveQr" data-ctx="${ctx}">⬇ Save payment QR</button></li>
-      <li>Open <b>GPay, PhonePe, Paytm</b> or your bank app › <b>Scan</b> › tap the <b>🖼 gallery</b> icon › choose the saved QR. <b>Type the amount</b> shown above.</li>
+      <li>Tap your app, the amount is filled in:<div class="pay-app-grid">
+        <button type="button" class="btn app" data-act="payApp" data-app="gpay" data-ctx="${ctx}">GPay</button>
+        <button type="button" class="btn app" data-act="payApp" data-app="phonepe" data-ctx="${ctx}">PhonePe</button>
+        <button type="button" class="btn app" data-act="payApp" data-app="paytm" data-ctx="${ctx}">Paytm</button></div></li>
+      <li>App shows an error? <button type="button" class="btn primary sm" data-act="copyUpi">📋 Copy UPI ID</button><br><span class="small">Then in the app tap <b>Pay UPI ID / To UPI ID</b>, paste it and type the amount.</span></li>
       <li>Pay, then come back here and attach the screenshot.</li>
     </ol>
-    <div class="small muted" style="margin-top:6px">Or open directly: <button type="button" class="btn sm app" data-act="payApp" data-app="phonepe" data-ctx="${ctx}">PhonePe</button> <button type="button" class="btn sm app" data-act="payApp" data-app="paytm" data-ctx="${ctx}">Paytm</button> · or <button type="button" class="link small" data-act="copyUpi">copy the UPI ID</button> and pay to it.<br>GPay does not open from websites for business UPI IDs, so please use the QR with GPay.</div></div>`;
+    <div class="small muted" style="margin-top:6px">UPI ID: <b>${esc(S.settings.upi)}</b> · or <button type="button" class="link small" data-act="saveQr" data-ctx="${ctx}">save the QR</button> to scan from another phone.</div></div>`;
 }
 function payLink(amount, note) {
   const st0 = S.settings;
@@ -2933,7 +2941,10 @@ const ACTIONS = {
     const n = Math.max(0, Math.min(100, Math.round(+v || 0)));
     (S.coverage ||= {})[ds.tower] = n; save(); render(); toast(`${ds.tower}: ${n}% of known families visited`);
   },
-  copyUpi: () => copyText(S.settings.upi),
+  copyUpi: async (ds, b) => {
+    const ok = await copyText(S.settings.upi, `UPI ID copied ✓ ${S.settings.upi}`);
+    if (ok && b) { const old = b.innerHTML; b.innerHTML = '✓ Copied'; b.classList.add('copied'); setTimeout(() => { b.innerHTML = old; b.classList.remove('copied'); }, 2500); }
+  },
   seek: ds => { const v = $('#film'); if (!v) return; v.currentTime = +ds.t; v.play().catch(() => {}); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
   shareFilm: () => {
     const T = totals(), st = S.settings;
