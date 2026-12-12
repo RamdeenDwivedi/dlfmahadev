@@ -42,7 +42,7 @@ function openWA(phone, msg) {
 }
 const SITE_URL = 'https://ramdeendwivedi.github.io/dlfmahadev/';
 // Google Apps Script web app (Code.gs in the private Temple-Ledger folder). Empty = submissions stay on the resident's phone only.
-const ONLINE_URL = 'https://script.google.com/macros/s/AKfycbyWmEH4lb0wj502YZrgcYt-Z2dz93ZuinDr-D5B5RKeMgPhXmPszAt6lHaE6pOhtFJpKg/exec';
+const ONLINE_URL = 'https://script.google.com/macros/s/AKfycby7fJU6Dlb3-dDMm7_9e3_-OZ9OHZRhYKA3a-hhPF-XYdC-AJagY9TdAZO_qDHpPtSY/exec';
 function siteLink() {
   return /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname : SITE_URL;
 }
