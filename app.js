@@ -66,7 +66,7 @@ Progress so far: {achieved} of our {target} goal has been received ({pct}%). We 
 
 Our request: family seva starts from {min} (₹5,101 • ₹11,001 • ₹21,001 • ₹51,001 • ₹1,00,001+), and families can also sponsor a part of the temple, such as a stone pillar or the main temple door. It is completely voluntary — there is no pressure at all. Tan, Man or Dhan: every offering given with devotion is welcome. You may also pledge now and pay by 30 Nov / salary day.
 
-Payment: HDFC UPI {upi} (GPay, PhonePe, Paytm, cards or netbanking) or cash. Every rupee is receipted and shared on a weekly ledger, and the top 10 donor families are honoured on the black-stone donor plaque (terms & conditions apply).
+Payment: HDFC UPI {upi} (GPay, PhonePe, Paytm, cards or netbanking) or cash. Every rupee is receipted and shared on a weekly ledger, and sponsors of ₹51,000 and above sit in the Day 1, 2 or 3 pooja (top 30) and are carved on the black-stone plaque (terms & conditions apply).
 
 If you can spare 10 minutes, we would love to show you photos of the site, the seva options and a video of the temple.
 
@@ -761,7 +761,7 @@ function sevaSpotlight() {
     <div class="spot-top">
       <div><div class="spot-flag"><span class="live-dot"></span> LIMITED PERIOD · FIRST COME, FIRST SERVED</div>
         <h2>Dedicate a part of Mahadev's home in your family's name</h2>
-        <p>${open.length} sevas open · ₹51,000 to ₹2 lakh · pay a booking amount, the rest in instalments · 🏆 Top 10 sponsors sit in the first-day pooja and are carved on the black-stone plaque*</p></div>
+        <p>${open.length} sevas open · ₹51,000 to ₹2 lakh · pay a booking amount, the rest in instalments · 🪔 Sponsors of ₹51,000+ sit in the Day 1, 2 or 3 pooja and are carved on the black-stone plaque*</p></div>
       <div class="spot-clock"><span>Seva booking closes in</span><b data-countdown>${sevaCountdown()}</b><small>${fmtD(SEVA_FREEZE)}</small></div>
     </div>
     <div class="spot-track" aria-label="Open sevas"><div class="spot-belt">${chips}${chips}</div></div>
@@ -1156,19 +1156,23 @@ function honourRoll() {
 }
 const honourRow = (x, i) => `<li><span class="rank">${i + 1}</span><span><b>${esc(x.donor)}</b><small>${esc(x.note)}${x.split ? ` · ${esc(x.split)}` : ''}</small></span>
     <span class="r"><b>${inr(x.amount)}</b>${x.committed ? `<small>${esc(x.committed)}</small>` : ''}</span></li>`;
-// what it takes today to enter the Top 10 (the 10th highest contribution)
-function top10Entry() { const all = honourRoll().map(x => +x.amount || 0).sort((a, b) => b - a); return all.length >= 10 ? all[9] : 0; }
+// Pooja Yajman places: the 30 highest sponsors of ₹51,000 and above sit in the Day 1 / Day 2 / Day 3 pooja (10 each)
+const YAJMAN_MIN = 51000, YAJMAN_SEATS = 30;
+const yajmanTaken = () => Math.min(YAJMAN_SEATS, honourRoll().filter(x => (+x.amount || 0) >= YAJMAN_MIN).length);
 function top10Card() {
   if (!sevaOpen()) return '';
-  const e = top10Entry(), k = sevaStats(), left = Math.max(0, SPONSOR_GOAL - k.bookedValue);
-  const levels = SPONSOR_LEVELS.map(a => `<button type="button" class="lvl ${e && a > e ? 'top10' : ''}" data-act="sevaPick" data-mode="any"><b>${inr(a)}</b>${e && a > e ? '<small>🏆 Top 10</small>' : ''}</button>`).join('');
+  const taken = yajmanTaken(), left = YAJMAN_SEATS - taken;
+  const days = [['Day 1 pooja', 'Top 10 sponsors'], ['Day 2 pooja', 'Sponsors 11 to 20'], ['Day 3 pooja', 'Sponsors 21 to 30']]
+    .map(([d, w]) => `<div>🪔<b>${d}</b><small>${w}</small></div>`).join('');
+  const levels = SPONSOR_LEVELS.map(a => `<button type="button" class="lvl" data-act="sevaPick" data-mode="any"><b>${inr(a)}</b></button>`).join('');
   return `<section class="card top10-card">
-    <div class="card-h"><h2>🏆 Be among the Top 10 sponsors</h2><span class="muted small">Sponsorship goal ${lakh(SPONSOR_GOAL)} · ${lakh(left)} still open</span></div>
-    <div class="t10-perks"><div>🪔<b>Sit in the first-day pooja</b><small>morning or evening session</small></div><div>🪨<b>Name carved in black stone</b><small>on the donor plaque, forever</small></div><div>🎉<b>Sponsors' day</b><small>a special day of honour</small></div></div>
-    <p style="margin:10px 0 6px">${e ? `Today, a contribution of <b>${inr(e + 1)}</b> or more enters the Top 10.` : 'The Top 10 is still open. Every sponsor today is in it.'} Choose your level:</p>
+    <div class="card-h"><h2>🪔 Sit in the Prana Pratishtha pooja as Yajman</h2><span class="muted small">${left > 0 ? `${left} of ${YAJMAN_SEATS} places still open` : 'All 30 places taken'}</span></div>
+    <p style="margin:0 0 10px">Sponsor <b>${inr(YAJMAN_MIN)} or more</b> and your family is invited to sit in the pooja, and your name is <b>carved on the black-stone plaque</b> beside the temple.</p>
+    <div class="t10-perks">${days}<div>🪨<b>Name in black stone</b><small>every sponsor of ${inr(YAJMAN_MIN)}+</small></div></div>
+    <p style="margin:12px 0 6px">Choose your seva level:</p>
     <div class="lvl-row">${levels}</div>
     <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn primary glow" data-act="sevaPick" data-mode="any">🙏 Choose my seva</button><button class="btn wa" data-act="shareSevas">💬 Invite a family</button></div>
-    <p class="hint">* Terms &amp; conditions apply. Ranking by total confirmed contribution; seats and plaque order decided by the Temple Committee.</p></section>`;
+    <p class="hint">* Terms &amp; conditions apply. Places go to the 30 highest confirmed contributions of ${inr(YAJMAN_MIN)} and above, in order; session (morning or evening) decided by the Temple Committee.</p></section>`;
 }
 function yajmanList() {
   loadLedger();
@@ -1941,7 +1945,7 @@ RENDER.seva = () => {
       <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn primary glow" data-act="selfDonate">🙏 Donate now · any amount</button><button class="btn" data-act="selfDonate">🧾 Already paid? Send details</button></div>
       <p><b>Tan • Man • Dhan</b> — time, prayers and sacred offerings are all seva.</p>
       <ul class="small" style="padding-left:18px;display:grid;gap:6px">
-        <li><b>🏆 Top 10 sponsors:</b> the 10 highest sponsors sit for the <b>first-day pooja</b> of the Prana Pratishtha (morning or evening session), and their names are <b>carved on the black-stone plaque</b> beside the temple <span class="muted">(terms &amp; conditions apply)</span>.</li>
+        <li><b>🪔 Pooja Yajman:</b> the 30 highest sponsors of <b>₹51,000 and above</b> sit in the Prana Pratishtha pooja: top 10 on <b>Day 1</b>, 11–20 on <b>Day 2</b>, 21–30 on <b>Day 3</b>. Their names are <b>carved on the black-stone plaque</b> beside the temple <span class="muted">(terms &amp; conditions apply)</span>.</li>
         <li><b>Sponsors' day:</b> all seva sponsors are invited for a special day of honour at the temple.</li>
         <li><b>Full accountability:</b> every rupee receipted and shared on the weekly ledger.</li>
       </ul>
@@ -2971,7 +2975,7 @@ const ACTIONS = {
     const open = S.sevas.map(x => [x, sevaVal(x)]).filter(([, v]) => v.open);
     const line = ([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`;
     const ev = open.filter(([x]) => x.group === 'event').map(line).join('\n');
-    openWA('', `🔱 *Dedicate a part of Mahadev's home* — ${S.settings.temple}\n⏳ First come, first served · booking closes on *${fmtD(SEVA_FREEZE)}*\n\n${open.filter(([x]) => x.group !== 'event').map(([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`).join('\n')}${ev ? `\n\n🪔 *Prana Pratishtha Mahotsav sevas* (date yet to be confirmed):\n${ev}` : ''}\n\nSevas from ₹51,000 to ₹2 lakh · pay a booking amount now, the rest in instalments.\n🏆 Top 10 sponsors sit in the first-day pooja and are carved on the black-stone plaque.\nFamily seva from ${inr(S.settings.minDonation)} • UPI: ${S.settings.upi}\n📞 To book a seva: *${S.settings.auditName} · ${fmtPhone(S.settings.auditPhone)}* (call or WhatsApp)\n🌐 See all sevas: ${siteLink()}#seva\nHar Har Mahadev 🙏`);
+    openWA('', `🔱 *Dedicate a part of Mahadev's home* — ${S.settings.temple}\n⏳ First come, first served · booking closes on *${fmtD(SEVA_FREEZE)}*\n\n${open.filter(([x]) => x.group !== 'event').map(([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`).join('\n')}${ev ? `\n\n🪔 *Prana Pratishtha Mahotsav sevas* (date yet to be confirmed):\n${ev}` : ''}\n\nSevas from ₹51,000 to ₹2 lakh · pay a booking amount now, the rest in instalments.\n🪔 Sponsors of ₹51,000+ (top 30) sit in the Day 1, 2 or 3 pooja and are carved on the black-stone plaque.\nFamily seva from ${inr(S.settings.minDonation)} • UPI: ${S.settings.upi}\n📞 To book a seva: *${S.settings.auditName} · ${fmtPhone(S.settings.auditPhone)}* (call or WhatsApp)\n🌐 See all sevas: ${siteLink()}#seva\nHar Har Mahadev 🙏`);
   },
   setIdol: ds => {
     const x = S.idols.find(v => v.id === ds.id);
