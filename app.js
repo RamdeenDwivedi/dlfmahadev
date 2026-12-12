@@ -129,7 +129,7 @@ const SPONSOR_GOAL = 1000000;
 const DEFAULT_SEVAS = [
   ['seva0', 'Garbhagriha (sanctum)', 200000], ['seva2', 'Shikhara & Kalash', 151000], ['seva7', 'Main temple door · East side', 111000], ['seva10', 'Main temple door · North side', 111000],
   ['seva5', 'Mandap floor & Pradakshina', 100000], ['seva6', 'Deepa Stambh & Akhand Jyoti (temple lamp)', 51000], ['seva8', 'Temple bells (Ghanta)', 51000],
-  ['seva9', 'Dhwaja & Trishul', 51000],
+  ['seva9', 'Dhwaja (temple flag)', 51000],
 ].map(([id, name, amount]) => ({ id, name, amount, slots: 1, bookings: [] }));
 // Prana Pratishtha Mahotsav sevas
 const EVENT_SEVAS = [['ev1', 'Maha Bhandara (prasad for the whole society)', 121000], ['ev3', 'Flower decoration & pandal', 51000]]
@@ -268,7 +268,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 26;
+const SEED_VERSION = 27;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -296,6 +296,7 @@ function migrateSeeds(s) {
   const havP = new Set((s.pledges || []).map(p => p.id));
   SEED_PLEDGES.filter(p => !havP.has(p.id)).forEach(p => (s.pledges ||= []).push({ ...p }));
   if ((s.meta?.version || 1) < 11) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE };
+  if ((s.meta?.version || 1) < 27) { const d9 = (s.sevas || []).find(x => x.id === 'seva9'); if (d9) d9.name = 'Dhwaja (temple flag)'; }
   if ((s.meta?.version || 1) < 26) { const d7 = (s.sevas || []).find(x => x.id === 'seva7'); if (d7) d7.name = 'Main temple door · East side'; if (s.sevas && !s.sevas.some(x => x.id === 'seva10')) s.sevas.push({ ...DEFAULT_SEVAS.find(x => x.id === 'seva10'), bookings: [] }); }
   if ((s.meta?.version || 1) < 25) (s.idols || []).forEach(x => { if (x.id === 'idol4' || /^Kartik/.test(x.name)) x.name = 'Lord Murugan (Kartikeya)'; });
   if ((s.meta?.version || 1) < 24) (s.idols || []).forEach(x => { if (x.name === 'Hanuman Ji' || x.name === 'Nandi Ji') { const d = DEFAULT_IDOLS.find(y => y.name === x.name); Object.assign(x, { sponsor: '', amount: d.amount, note: d.note }); } });
@@ -697,7 +698,7 @@ function loadSevaStatus() {
 applyRules(SV.status); applyCatalog(SV.status);
 const sheetSeva = id => SV.status && SV.status.sevas && SV.status.sevas[id];
 // Kartik Ji / Mata Parvati murtis are booked like sevas
-const idolSeva = x => ({ id: x.id, name: x.name + ' murti', amount: x.amount, slots: 1, bookings: [], idol: true });
+const idolSeva = x => ({ id: x.id, name: x.id === 'idol3' ? 'Nandi Ji murti & Trishul' : x.name + ' murti', amount: x.amount, slots: 1, bookings: [], idol: true });
 const findSeva = id => (S.sevas || []).find(v => v.id === id) || ((S.idols || []).find(v => v.id === id && !v.sponsor) && idolSeva(S.idols.find(v => v.id === id)));
 function sevaVal(x) {
   const ss = sheetSeva(x.id), total = x.amount * x.slots;
@@ -1194,7 +1195,7 @@ function towerList() {
 // Honour roll: special sponsors confirmed by the committee + the WH register (before the drive) + paid receipts in the drive book.
 // Gupt Daan donors are never named. Corrections come from the Temple Committee (Mr. Ram).
 const HONOUR_SPECIAL = [
-  { donor: 'Gupt Daan 🙏', note: 'Received ₹53,000: Ghanta ₹11,000 · Nandi Ji ₹21,000 · Hanuman Ji ₹21,000', amount: 171000, committed: 'committed · ₹1,18,000 pending' },
+  { donor: 'Gupt Daan 🙏', note: 'Received ₹53,000: Ghanta ₹11,000 · Nandi Ji & Trishul ₹21,000 · Hanuman Ji ₹21,000', amount: 171000, committed: 'committed · ₹1,18,000 pending' },
   { donor: 'Shri Murali ji', note: 'Narmadeshwar Shivling', amount: 50000 },
 ];
 const normName = n => String(n || '').toLowerCase().replace(/\b(mr|mrs|ms|shri|smt|dr|ji)\b\.?/g, '').replace(/[^a-z]/g, '');
@@ -2025,7 +2026,7 @@ RENDER.seva = () => {
     ${ADMIN && imgs.length ? `<div class="sv-photos">${imgs.map(([src, alt]) => `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${esc(alt)}" loading="lazy" width="320" height="240"></a>`).join('')}<div class="sv-photo-cap">Mahadev's home is rising · stone arrived 11 Dec</div></div>` : ''}
     <div class="sv-perks"><span>🪔 <b>₹51,000+</b>: top 30 sit in the <b>Day 1, 2 or 3 pooja</b></span><span>🪨 Name <b>carved in black stone</b></span><span>💳 Book with <b>${bookingRule()}</b>, rest in instalments</span></div>
     <div class="sv-total"><span class="pbar"><span style="width:${Math.max(2, pctOf(given, total))}%"></span></span><small>${lakh(given)} received of ${lakh(total)} · <b>${lakh(sum(all.map(x => sevaVal(x).open)))} open</b></small></div>
-    ${ADMIN ? `<div class="sv-list">${all.map(sevaItem).join('')}</div>` : [['🛕 Temple', all.filter(x => !x.group && !x.idol && x.id !== 'seva9')], ['🔱 Nandi & Trishul', all.filter(x => x.id === 'idol3' || x.id === 'seva9')], ['🙏 Murtis', all.filter(x => x.idol && x.id !== 'idol3'), done], ['🪔 Prana Pratishtha Mahotsav', all.filter(x => x.group === 'event')]].filter(([, l]) => l.length).map(([h, l, sp]) => `<h3 class="sv-h">${h}</h3><div class="sv-list">${l.map(sevaItem).join('')}${(sp || []).map(x => `<div class="sv-row sponsored"><div class="sv-main"><b>${esc(x.name)}${/murti|shivling/i.test(x.name) ? '' : ' murti'}</b><small>✓ <b>Sponsored · ${esc(x.sponsor)} 🙏</b></small></div><div class="sv-side">${x.name === 'Narmadeshwar Shivling' ? '<b>₹50,000</b>' : ''}</div></div>`).join('')}</div>`).join('')}
+    ${ADMIN ? `<div class="sv-list">${all.map(sevaItem).join('')}</div>` : [['🛕 Temple', all.filter(x => !x.group && !x.idol)], ['🙏 Murtis', all.filter(x => x.idol), done], ['🪔 Prana Pratishtha Mahotsav', all.filter(x => x.group === 'event')]].filter(([, l]) => l.length).map(([h, l, sp]) => `<h3 class="sv-h">${h}</h3><div class="sv-list">${l.map(sevaItem).join('')}${(sp || []).map(x => `<div class="sv-row sponsored"><div class="sv-main"><b>${esc(x.name)}${/murti|shivling/i.test(x.name) ? '' : ' murti'}</b><small>✓ <b>Sponsored · ${esc(x.sponsor)} 🙏</b></small></div><div class="sv-side">${x.name === 'Narmadeshwar Shivling' ? '<b>₹50,000</b>' : ''}</div></div>`).join('')}</div>`).join('')}
     ${ADMIN && done.length ? `<p class="small muted" style="margin:10px 0 0">Already sponsored 🙏 ${done.map(x => `${esc(x.name)} (${esc(x.sponsor)})`).join(' · ')}</p>` : ''}
     ${!ADMIN ? `<p class="sv-any-line">Any amount is seva too. <button class="link" data-act="selfDonate">Donate any amount ›</button></p>` : `<div class="sv-any"><div><b>Any amount is seva too</b><div class="chips tier-pick" style="margin-top:6px">${[501, 1101, 2101, 5101, 11001, 21001].map(t => `<button type="button" class="chip" data-act="donateAmt" data-v="${t}">${inr(t)}</button>`).join('')}</div></div>
       <div class="row-actions"><button class="btn primary" data-act="selfDonate">Donate any amount</button><button class="btn" data-act="selfDonate">🧾 Already paid? Send details</button></div></div>`}
