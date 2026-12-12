@@ -1192,7 +1192,7 @@ function towerList() {
 // Honour roll: special sponsors confirmed by the committee + the WH register (before the drive) + paid receipts in the drive book.
 // Gupt Daan donors are never named. Corrections come from the Temple Committee (Mr. Ram).
 const HONOUR_SPECIAL = [
-  { donor: 'Gupt Daan 🙏', note: 'Temple Ghanta & Nandi Ji sponsorship', amount: 150000, committed: 'committed · due by 10 Jan' },
+  { donor: 'Gupt Daan 🙏', note: 'Received: Ghanta ₹11,000 · Nandi Ji ₹21,000', amount: 150000, committed: 'committed · ₹1,18,000 pending' },
   { donor: 'Shri Murali ji', note: 'Narmadeshwar Shivling', amount: 50000 },
 ];
 const normName = n => String(n || '').toLowerCase().replace(/\b(mr|mrs|ms|shri|smt|dr|ji)\b\.?/g, '').replace(/[^a-z]/g, '');
