@@ -936,6 +936,19 @@ const TABS = [
   ['seva', '🪔 Seva & Sponsors'], ['volunteers', '🙋 Volunteers & Drives'], ['polls', '🗳️ Polls'], ['plan', '🗓️ Weekly Plan'],
   ['script', '🛕 Visit Script & Presentation'], ['settings', '⚙️ Settings'],
 ];
+// Committee view: 4 sections, each with its pages as sub-tabs
+const GROUPS = [
+  ['dashboard', '📊 Dashboard', [['dashboard', 'Dashboard']]],
+  ['money', '💰 Money', [['collections', '🧾 Collections'], ['pledges', '🔔 Pledges & reminders'], ['ledger', '📒 Ledger']]],
+  ['outreach', '🪔 Seva & outreach', [['seva', '🪔 Sevas'], ['volunteers', '🙋 Drives & volunteers'], ['script', '🛕 Visit script'], ['film', '🎬 Film'], ['plan', '🗓️ Weekly plan'], ['polls', '🗳️ Polls']]],
+  ['settings', '⚙️ Settings', [['settings', 'Settings']]],
+];
+const groupOf = t => GROUPS.find(g => g[2].some(p => p[0] === t)) || GROUPS[0];
+const LAST_SUB = {};
+function subNav() {
+  const g = groupOf(tab); if (g[2].length < 2) return '';
+  return `<nav class="subnav" aria-label="${esc(g[1])}">${g[2].map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'active' : ''}">${l}</button>`).join('')}</nav>`;
+}
 const RENDER = {};
 
 /* ---------- Two views: Public (residents) and Admin (temple committee) ----------
@@ -971,7 +984,10 @@ function renderHeader() {
   $('#brand-sub').textContent = `ॐ नमः शिवाय · ${st.society}${st.homes ? ` · ${st.homes} homes` : ''} · Prana Pratishtha: date yet to be confirmed · Temple name subject to change`;
   $('#top-progress').innerHTML = '';   // header progress line removed on request
   const due = duePledges().length;
-  $('#tabs').innerHTML = visibleTabs().map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'active' : ''}">${l}${k === 'pledges' && due ? ` <span class="badge warn">${due}</span>` : ''}${k === 'seva' && sevaOpen() ? ` <span class="badge hot pulse">${sevaDaysLeft() ? sevaDaysLeft() + 'd left' : 'last day'}</span>` : ''}${k === 'collections' && ONL.items && ONL.items.some(x => x.status === 'New') ? ` <span class="badge warn">${ONL.items.filter(x => x.status === 'New').length}</span>` : ''}</button>`).join('')
+  const newOnl = ONL.items ? ONL.items.filter(x => x.status === 'New').length : 0;
+  $('#tabs').innerHTML = (ADMIN ? GROUPS.map(([g, l, pages]) => { LAST_SUB[g] = pages.some(p => p[0] === tab) ? tab : (LAST_SUB[g] || pages[0][0]);
+      return `<button data-tab="${LAST_SUB[g]}" class="${pages.some(p => p[0] === tab) ? 'active' : ''}">${l}${g === 'money' && (due + newOnl) ? ` <span class="badge warn">${due + newOnl}</span>` : ''}${g === 'outreach' && sevaOpen() ? ` <span class="badge hot">${sevaDaysLeft() ? sevaDaysLeft() + 'd left' : 'last day'}</span>` : ''}</button>`; }).join('')
+    : visibleTabs().map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'active' : ''}">${l}</button>`).join(''))
     + (ADMIN ? `<button class="view-tag admin" data-act="adminLogout" title="Switch to the public view">🔓 Admin · Exit</button>` : '');
   $('#vol-list').innerHTML = S.volunteers.map(v => `<option value="${esc(v.name)}">`).join('');
   document.title = `${st.temple} Seva Drive`;
@@ -988,7 +1004,7 @@ function render() {
     main.innerHTML = RENDER.dashboard() + viewFooter();
     $('#tabs').hidden = true;
     if (want !== 'dashboard') setTimeout(() => { const el = document.getElementById('sec-' + want); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 50);
-  } else { $('#tabs').hidden = false; main.innerHTML = RENDER[tab]() + viewFooter(); }
+  } else { $('#tabs').hidden = false; main.innerHTML = (ADMIN ? subNav() : '') + RENDER[tab]() + viewFooter(); }
   stripAdmin(main);
   hydrate(main);
   if (ADMIN) hydrateShots(main);
@@ -3203,7 +3219,7 @@ function loadDemo() {
    ========================================================================= */
 document.addEventListener('click', e => {
   const tb = e.target.closest('[data-tab]:not([data-act])');
-  if (tb && tb.closest('#tabs')) return go(tb.dataset.tab);
+  if (tb && tb.closest('#tabs, .subnav')) return go(tb.dataset.tab);
   const b = e.target.closest('[data-act]');
   if (!b || b.disabled) return;
   if (!ADMIN && !PUBLIC_ACTS.has(b.dataset.act)) return;
