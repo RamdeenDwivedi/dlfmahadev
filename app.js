@@ -132,8 +132,8 @@ const EVENT_SEVAS = [['ev1', 'Maha Bhandara (prasad for the whole society)', 121
   .map(([id, name, amount]) => ({ id, name, amount, slots: 1, group: 'event', bookings: [] }));
 DEFAULT_SEVAS.push(...EVENT_SEVAS);
 const DEFAULT_IDOLS = [
-  ['Narmadeshwar Shivling', 'Shri Murali ji', 0, ''], ['Ganesh Ji', 'Shri Deepak ji', 0, ''], ['Hanuman Ji', 'Gupt Daan 🙏', 0, 'Red stone murti · ₹21,000 received · still open for donations'],
-  ['Nandi Ji', 'Gupt Daan 🙏', 100000, 'Black stone murti & Pratishtha · ₹21,000 booking received · balance by 10 Jan'], ['Kartik Ji', '', 51000, 'Marble murti'], ['Mata Parvati', '', 51000, 'Marble murti'],
+  ['Narmadeshwar Shivling', 'Shri Murali ji', 0, ''], ['Ganesh Ji', 'Shri Deepak ji', 0, ''], ['Hanuman Ji', '', 51000, 'Red stone murti'],
+  ['Nandi Ji', '', 100000, 'Black stone murti & Pratishtha'], ['Kartik Ji', '', 51000, 'Marble murti'], ['Mata Parvati', '', 51000, 'Marble murti'],
 ].map(([name, sponsor, amount, note], i) => ({ id: 'idol' + i, name, sponsor, amount, note }));
 const FILMS = {
   short: { label: '1-minute film', en: 'film-1min-en.mp4', hi: 'film-1min-hi.mp4', poster: 'poster-1min.jpg',
@@ -264,7 +264,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 23;
+const SEED_VERSION = 24;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -292,6 +292,7 @@ function migrateSeeds(s) {
   const havP = new Set((s.pledges || []).map(p => p.id));
   SEED_PLEDGES.filter(p => !havP.has(p.id)).forEach(p => (s.pledges ||= []).push({ ...p }));
   if ((s.meta?.version || 1) < 11) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE };
+  if ((s.meta?.version || 1) < 24) (s.idols || []).forEach(x => { if (x.name === 'Hanuman Ji' || x.name === 'Nandi Ji') { const d = DEFAULT_IDOLS.find(y => y.name === x.name); Object.assign(x, { sponsor: '', amount: d.amount, note: d.note }); } });
   if ((s.meta?.version || 1) < 23 && s.settings) s.settings.target = 2135000;   // 12 Dec: ₹11.34 L received + ₹10 L still needed
   if ((s.meta?.version || 1) < 22) {   // ₹10 lakh sponsorship catalog
     const old = s.sevas || [];
@@ -694,7 +695,7 @@ const idolSeva = x => ({ id: x.id, name: x.name + ' murti', amount: x.amount, sl
 const findSeva = id => (S.sevas || []).find(v => v.id === id) || ((S.idols || []).find(v => v.id === id && !v.sponsor) && idolSeva(S.idols.find(v => v.id === id)));
 function sevaVal(x) {
   const ss = sheetSeva(x.id), total = x.amount * x.slots;
-  const booked = ss ? Math.min(total, ss.reserved) : Math.min(total, sum(x.bookings.map(b => +b.amount || x.amount)));
+  const booked = Math.min(total, (SEVA_GIVEN[x.id] || 0) + (ss ? sum(ss.bookings.map(b => +b.share || 0)) : sum(x.bookings.filter(b => !SEVA_PRE_LOCAL.includes(b.id)).map(b => +b.amount || x.amount))));
   const open = total - booked, parts = x.id === 'seva3' ? [125000, 250000, 375000].filter(v => v < open) : x.amount >= 200000 ? SEVA_PARTS.filter(v => v < x.amount && v <= open) : [];
   return { total, booked, open, pct: pctOf(booked, total), parts };
 }
@@ -1028,7 +1029,6 @@ RENDER.dashboard = () => {
   </section>
   ${newsCard()}
   ${sevaSpotlight()}
-  ${top10Card()}
 
   <section class="kpis">
     ${ADMIN ? kpi('Today', inr(T.todayAmt), `${T.todayCount} donor${T.todayCount === 1 ? '' : 's'}`) : ''}
@@ -1752,12 +1752,15 @@ function sevaContact() {
     </div></div>`;
 }
 function sevaChips(x) {
-  const ss = sheetSeva(x.id), local = x.bookings.filter(b => !ss || !SEVA_PRE_LOCAL.includes(b.id) || true);
+  const ss = sheetSeva(x.id), local = x.bookings.filter(b => !SEVA_PRE_LOCAL.includes(b.id));
   const chips = local.map(b => `<span class="chip vol">${esc(b.name)}${b.amount && +b.amount < x.amount ? ` · ${lakh(+b.amount)}` : ''}${b.flat ? ` · ${esc(b.tower)} ${esc(b.flat)}` : ''} ${bookingPaid(b) ? '✓' : '⏳'}<button data-act="unbookSeva" data-seva="${x.id}" data-b="${b.id}" title="Cancel booking">×</button></span>`);
   (ss ? ss.bookings : []).forEach(b => chips.push(`<span class="chip booked">🔒 ${esc(b.name)}${b.share < x.amount * x.slots ? ` · ${lakh(b.share)}` : ''}<small>${b.received >= b.share ? '✓ paid in full' : b.received ? `${lakh(b.received)} paid · next ${b.next ? fmtD(b.next) : 'soon'}` : `reserved · ${b.next ? 'pays by ' + fmtD(b.next) : 'payment to confirm'}`}</small></span>`));
+  if (SEVA_GIVEN[x.id]) chips.unshift(`<span class="chip booked">🙏 Gupt Daan · ${lakh(SEVA_GIVEN[x.id])}<small>received · rest open to all</small></span>`);
   return chips.join('') || '<span class="muted small">—</span>';
 }
 const SEVA_PRE_LOCAL = ['b-gupt-ghanta'];
+// money already received for a seva before online booking (Gupt Daan): shown as progress, the rest stays open for everyone
+const SEVA_GIVEN = { seva8: 11000, idol2: 21000, idol3: 21000 };
 function sevaRows(list) {
   return list.map(x => {
       const v = sevaVal(x), left = x.slots - x.bookings.length;
@@ -1912,46 +1915,40 @@ function receiptsSection() {
       <td data-label=""><div class="row-actions"><a class="btn sm wa" href="${send(r.phone, r.no, r.token, r.name)}" target="_blank" rel="noopener">💬 Send to donor</a><button class="btn sm" data-act="rcCopy" data-token="${esc(r.token)}">🔗 Copy link</button><a class="btn sm" href="${rcLink(r.token)}" target="_blank" rel="noopener">👁 Open</a><button class="btn sm ghost" data-act="rcCancel" data-no="${esc(r.no)}">Cancel</button></div></td></tr>`).join('')}</tbody></table></div>` : empty('No receipts issued yet.')}
   </section>`;
 }
+// One practical seva section: every seva in one list, biggest first, with what is received and what is still open
+function sevaItem(x) {
+  const v = sevaVal(x), tag = x.group === 'event' ? 'Mahotsav' : x.idol ? 'Murti' : 'Temple';
+  const given = SEVA_GIVEN[x.id], ss = sheetSeva(x.id), names = [...(given ? [`Gupt Daan 🙏 ${lakh(given)}`] : []), ...(ss ? ss.bookings.map(b => `${b.name} ${lakh(b.share)}`) : [])];
+  return `<div class="sv-item ${v.open ? '' : 'full'}">
+    <div class="sv-main"><div class="sv-name"><b>${esc(x.name)}</b> <span class="sv-tag ${tag.toLowerCase()}">${tag}</span></div>
+      <div class="sv-bar"><span style="width:${Math.max(v.booked ? 4 : 0, v.pct)}%"></span></div>
+      <small>${v.open ? (v.booked ? `${lakh(v.booked)} given · <b>${lakh(v.open)} open</b>` : '<b>Open</b>') : '✓ Fully sponsored 🙏'}${names.length ? ` · ${esc(names.join(', '))}` : ''}${v.parts.length ? ` · can be shared: ${v.parts.map(a => lakh(a)).join(' / ')}` : ''}</small></div>
+    <div class="sv-side"><b>${inr(x.amount * x.slots)}</b>${v.open && sevaOpen() ? `<button class="btn sm primary" data-act="chooseSeva" data-seva="${x.id}">Choose</button>` : ''}${ADMIN && !x.idol && !x.group ? `` : ''}</div></div>`;
+}
 RENDER.seva = () => {
   loadSevaStatus.done || (loadSevaStatus(), loadSevaStatus.done = true);
-  const k = sevaStats(), st = S.settings;
+  const st = S.settings, k = sevaStats();
+  const all = [...(S.sevas || []), ...(S.idols || []).filter(x => !x.sponsor && x.amount).map(idolSeva)].sort((a, b) => b.amount * b.slots - a.amount * a.slots);
+  const done = (S.idols || []).filter(x => x.sponsor && !x.amount);
+  const imgs = (NEWS.find(n => n.imgs) || {}).imgs || [];
+  const ph = String(st.auditPhone).replace(/\D/g, ''), wa = ph.length === 10 ? '91' + ph : ph;
+  const given = sum(all.map(x => sevaVal(x).booked)), total = sum(all.map(x => x.amount * x.slots));
   return `
-  ${sevaBanner()}
-  ${top10Card()}
   ${sevaAdmin()}
-  <section class="kpis">
-    ${kpi('Sponsorship progress', `${pctOf(k.bookedValue, k.value).toFixed(0)}%`, `${lakh(k.bookedValue)} of ${lakh(k.value)} booked`)}
-    ${kpi('Still open for sponsorship', lakh(k.value - k.bookedValue), `${k.items - k.full} of ${k.items} sevas open · parts from ₹1 L`)}
-    ${kpi('Idols sponsored', `${(S.idols || []).filter(x => x.sponsor).length} / ${(S.idols || []).length}`, '')}
-    ${kpi('Family seva from', inr(st.minDonation), 'any amount welcome')}
+  <section class="card seva-one">
+    <div class="card-h"><h2>🙏 Choose your seva</h2><span class="muted small">${sevaOpen() ? `Booking open till ${fmtD(SEVA_FREEZE)}` : 'Booking closed'}</span></div>
+    ${imgs.length ? `<div class="sv-photos">${imgs.map(([src, alt]) => `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${esc(alt)}" loading="lazy" width="320" height="240"></a>`).join('')}<div class="sv-photo-cap">Mahadev's home is rising · stone arrived 11 Dec</div></div>` : ''}
+    <div class="sv-perks"><span>🪔 <b>₹51,000+</b>: top 30 sit in the <b>Day 1, 2 or 3 pooja</b></span><span>🪨 Name <b>carved in black stone</b></span><span>💳 Book with <b>${bookingRule()}</b>, rest in instalments</span></div>
+    <div class="sv-total"><span class="pbar"><span style="width:${Math.max(2, pctOf(given, total))}%"></span></span><small>${lakh(given)} given of ${lakh(total)} · <b>${lakh(total - given)} open</b></small></div>
+    <div class="sv-list">${all.map(sevaItem).join('')}</div>
+    ${done.length ? `<p class="small muted" style="margin:10px 0 0">Already sponsored 🙏 ${done.map(x => `${esc(x.name)} (${esc(x.sponsor)})`).join(' · ')}</p>` : ''}
+    <div class="sv-any"><div><b>Any amount is seva too</b><div class="chips tier-pick" style="margin-top:6px">${[501, 1101, 2101, 5101, 11001, 21001].map(t => `<button type="button" class="chip" data-act="donateAmt" data-v="${t}">${inr(t)}</button>`).join('')}</div></div>
+      <div class="row-actions"><button class="btn primary" data-act="selfDonate">Donate any amount</button><button class="btn" data-act="selfDonate">🧾 Already paid? Send details</button></div></div>
+    <div class="row-actions sv-contact"><a class="btn sm wa" href="https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(`Har Har Mahadev 🙏 I would like to book a seva for ${st.temple}.`)}" target="_blank" rel="noopener">💬 Questions? WhatsApp ${esc(st.auditName)}</a><button class="btn sm wa" data-act="shareSevas">📣 Invite a family</button></div>
+    <p class="hint">* Terms &amp; conditions apply. Pooja places go to the 30 highest confirmed contributions of ₹51,000 and above; session decided by the Temple Committee. Every rupee is receipted.</p>
   </section>
-  <section class="card"><div class="card-h"><h2>🪔 Prana Pratishtha Mahotsav sevas</h2><span class="muted small">Sponsor a part of the celebration · ₹51,000 to ₹1,21,000 · instalments welcome · <i>date yet to be confirmed</i></span></div>
-    <div class="table-wrap"><table class="rtable seva-table"><thead><tr><th>Mahotsav seva</th><th class="r">Offering</th><th>Progress</th><th>Sponsors</th><th></th></tr></thead><tbody>
-    ${sevaRows((S.sevas || []).filter(x => x.group === 'event'))}</tbody></table></div>
-    <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><a class="btn sm" href="assets/mahotsav-seva-slide.jpg" download="Prana-Pratishtha-seva-slide.jpg">🖼 Download Mahotsav seva slide</a></div>
-  </section>
-  <section class="card"><div class="card-h"><h2>Dedicate a part of Mahadev's home</h2><span class="muted small">${ADMIN ? 'Booking creates a pledge (or a collection if paid now). A part booking covers only its amount.' : 'Tap “Choose this seva” to send your choice to ' + esc(st.auditName)}</span></div>
-    <div class="table-wrap"><table class="rtable seva-table"><thead><tr><th>Temple architectural seva</th><th class="r">Offering</th><th>Progress</th><th>Sponsors</th><th></th></tr></thead><tbody>
-    ${sevaRows((S.sevas || []).filter(x => x.group !== 'event'))}</tbody></table></div>
-    <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addSeva">+ Add seva item</button><button class="btn sm wa" data-act="shareSevas">💬 Share open slots</button><a class="btn sm" href="assets/seva-slide.jpg" download="Temple-seva-slide.jpg">🖼 Download seva slide</a></div>
-    ${sevaContact()}
-  </section>
-  <div class="grid-2">
-    <section class="card"><h2>Deity sevas & sponsors</h2><div class="rem-list">${(S.idols || []).map(x => `<div class="rem"><div><div class="who">${esc(x.name)}${x.amount ? ` · ${inr(x.amount)}` : ''}</div><div class="meta">${x.note ? esc(x.note) + ' · ' : ''}${x.sponsor ? `Sponsored by <b>${esc(x.sponsor)}</b>` : 'Open for sponsorship — contact the Temple Committee'}</div></div>
-      <div class="row-actions">${x.sponsor && /open for donations/.test(x.note || '') ? `<button class="btn sm primary glow" data-act="selfDonate">🙏 Contribute to ${esc(x.name)}</button>` : x.sponsor ? '<span class="badge good">Sponsored</span>' : (() => { const v = sevaVal(idolSeva(x)); return v.open && sevaOpen() ? `<button class="btn sm primary glow" data-act="chooseSeva" data-seva="${x.id}">🙏 Choose this seva</button>` : `<span class="badge good">🔒 Reserved</span>`; })()}<button class="btn sm" data-act="setIdol" data-id="${x.id}">${x.sponsor ? 'Edit' : 'Assign sponsor'}</button></div>${!x.sponsor ? `<div class="chips" style="width:100%">${sheetSeva(x.id) && sheetSeva(x.id).bookings.length ? sevaChips(idolSeva(x)) : ''}</div>` : ''}</div>`).join('')}</div></section>
-    <section class="card"><h2>Every offering is a seva</h2>
-      <p style="margin-top:0"><b>Every amount is welcome</b> <span class="muted small">· tap an amount to pay and send your details</span></p>
-      <div class="chips tier-pick">${[...SMALL_TIERS, ...TIERS].map(t => `<button type="button" class="chip" data-act="donateAmt" data-v="${t}">${inr(t)}${t === 100001 ? '+' : ''}</button>`).join('')}</div>
-      <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn primary glow" data-act="selfDonate">🙏 Donate now · any amount</button><button class="btn" data-act="selfDonate">🧾 Already paid? Send details</button></div>
-      <p><b>Tan • Man • Dhan</b> — time, prayers and sacred offerings are all seva.</p>
-      <ul class="small" style="padding-left:18px;display:grid;gap:6px">
-        <li><b>🪔 Pooja Yajman:</b> the 30 highest sponsors of <b>₹51,000 and above</b> sit in the Prana Pratishtha pooja: top 10 on <b>Day 1</b>, 11–20 on <b>Day 2</b>, 21–30 on <b>Day 3</b>. Their names are <b>carved on the black-stone plaque</b> beside the temple <span class="muted">(terms &amp; conditions apply)</span>.</li>
-        <li><b>Sponsors' day:</b> all seva sponsors are invited for a special day of honour at the temple.</li>
-        <li><b>Full accountability:</b> every rupee receipted and shared on the weekly ledger.</li>
-      </ul>
-      <div class="callout info"><b>HDFC UPI:</b> ${esc(st.upi)} <button class="btn sm" data-act="copyUpi">Copy</button><br><span class="small">GPay • PhonePe • Paytm • Cards • NetBanking · after paying, tap <b>Already paid? Send details</b> with your screenshot, or reserve a seva above and pay in instalments</span></div>
-    </section>
-  </div>`;
+  ${ADMIN ? `<section class="card"><h2>Admin · seva tools</h2><div class="row-actions" style="justify-content:flex-start"><button class="btn sm" data-act="addSeva">+ Add seva item</button><a class="btn sm" href="assets/seva-slide.jpg" download="Temple-seva-slide.jpg">🖼 Seva slide</a><a class="btn sm" href="assets/mahotsav-seva-slide.jpg" download="Prana-Pratishtha-seva-slide.jpg">🖼 Mahotsav slide</a></div>
+    <div class="rem-list" style="margin-top:10px">${(S.idols || []).map(x => `<div class="rem"><div><div class="who">${esc(x.name)}${x.amount ? ` · ${inr(x.amount)}` : ''}</div><div class="meta">${x.sponsor ? `Sponsored by <b>${esc(x.sponsor)}</b>` : 'Open'}</div></div><div class="row-actions"><button class="btn sm" data-act="setIdol" data-id="${x.id}">${x.sponsor ? 'Edit' : 'Assign sponsor'}</button></div></div>`).join('')}</div></section>` : ''}`;
 };
 
 /* ---------- Volunteers & drives ---------- */
