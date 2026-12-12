@@ -1441,7 +1441,9 @@ function appLink(app, amount, note) {
   const st = S.settings, q = `pa=${String(st.upi).toLowerCase().replace(/[^a-z0-9.@_-]/g, '')}&pn=${encodeURIComponent('WHAOWACULTURAL FUND ASSOCIATION')}${amount > 0 ? `&am=${(+amount).toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent((note || 'Temple seva').slice(0, 50))}`;
   return { gpay: IOS ? `gpay://upi/pay?${q}` : `tez://upi/pay?${q}`, phonepe: `phonepe://pay?${q}`, paytm: `paytmmp://pay?${q}`, upi: `upi://pay?${q}` }[app];
 }
+const ON_PHONE = IOS || /Android|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
 function payApps(ctx) {
+  if (!ON_PHONE) return `<div class="callout info pay-desk"><b>📱 On a computer?</b> GPay, PhonePe and Paytm open only on a phone. Open GPay / PhonePe / Paytm on your phone and <b>scan the QR code below</b>, the amount is filled in. <span class="small muted" id="${ctx}-pay-amt"></span></div>`;
   return `<div class="pay-apps"><div class="small" style="font-weight:600;margin-bottom:6px" id="${ctx}-pay-amt">Pay with</div>
     <div class="pay-app-grid">
       <button type="button" class="btn app" data-act="payApp" data-app="gpay" data-ctx="${ctx}">GPay</button>
