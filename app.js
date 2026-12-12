@@ -193,7 +193,7 @@ function defaults() {
 // Real figures from the fundraising deck / all-in-one brief: ₹10.50 L achieved incl. the first 3 days (₹42,306).
 const REAL_SETTINGS = {
   society: 'DLF Woodland Heights', temple: 'Narmadeshwar Mahadev Temple', target: 3000000, opening: 1050000 - 42306,
-  deadline: '2026-12-15', minDonation: 5101, homes: 984, foundationPct: 100, builtPct: 28, towers: LETTER_TOWERS,
+  deadline: '2027-01-15', minDonation: 5101, homes: 984, foundationPct: 100, builtPct: 28, towers: LETTER_TOWERS,
   upi: 'Vyapar.169022715523@hdfcbank', upiQr: 'upi://pay?pa=Vyapar.169022715523@hdfcbank&pn=Default&mc=8999&tr=STQU169022715523&cu=INR',
   auditName: 'Mr. Ram', auditPhone: '9008225906', address: 'Temple site beside Towers L–T, DLF Woodland Heights, Bommasandra–Jigani Link Rd, Bengaluru',
   mapQuery: 'DLF Woodland Heights, Jigani, Bengaluru', reminderTpl: DEFAULT_REMINDER, thanksTpl: DEFAULT_THANKS,
@@ -265,7 +265,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 19;
+const SEED_VERSION = 20;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -293,6 +293,7 @@ function migrateSeeds(s) {
   const havP = new Set((s.pledges || []).map(p => p.id));
   SEED_PLEDGES.filter(p => !havP.has(p.id)).forEach(p => (s.pledges ||= []).push({ ...p }));
   if ((s.meta?.version || 1) < 11) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE };
+  if ((s.meta?.version || 1) < 20 && s.settings && (s.settings.deadline || '') < '2027-01-15') s.settings.deadline = '2027-01-15';   // drive extended to 15 Jan 2027
   s.meta = { version: SEED_VERSION };
   return s;
 }
@@ -658,7 +659,7 @@ function evidenceItems() {
   return [...EVIDENCE.flatMap(([, list]) => list.map(([f, cap]) => ({ src: EV + f, cap }))), ...S.presentation.photos.map(p => ({ id: p.id, cap: p.caption || '' }))];
 }
 // Seva booking window (2 Dec 2026: first come, first served; frozen after 10 days). Big sevas can be shared in parts and paid in instalments.
-const SEVA_FREEZE = '2027-01-10';
+const SEVA_FREEZE = '2027-01-15';
 // booking amount needed to reserve: 10% of the share (rounded up to ₹1,000), at least ₹5,000
 const minBooking = share => Math.min(share, Math.max(5000, Math.ceil(share * 0.1 / 1000) * 1000));
 const SEVA_PARTS = [100000, 200000, 300000, 400000];
@@ -782,7 +783,7 @@ function sevaChoiceForm(id, presetHow) {
     <div class="seg">${[['full', 'Pay my full share now'], ['part', 'Pay a booking amount now, rest in instalments']].map(([k, l]) => `<label><input type="radio" name="how" value="${k}" ${k === (presetHow === 'full' ? 'full' : 'part') ? 'checked' : ''}> ${l}</label>`).join('')}</div>
     <div class="grid2 sv-pay">
       <label data-sv="now">Booking amount now (₹)<span class="small muted sv-min"></span><input name="paidNow" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 25000"><span class="chips sv-quick" style="margin-top:6px"></span></label>
-      <label data-sv="next">Next payment on<input name="next" type="date" min="${today()}" max="2027-01-10" value="${addDays(today(), 14)}"></label>
+      <label data-sv="next">Next payment on<input name="next" type="date" min="${today()}" max="2027-01-15" value="${addDays(today(), 14)}"></label>
     </div>
     <p class="small sv-plan" id="sv-plan"></p>
     <div class="paybox" data-sv="paybox">
