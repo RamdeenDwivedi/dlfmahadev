@@ -195,7 +195,7 @@ function defaults() {
 }
 // Real figures from the fundraising deck / all-in-one brief: ₹10.50 L achieved incl. the first 3 days (₹42,306).
 const REAL_SETTINGS = {
-  society: 'DLF Woodland Heights', temple: 'Narmadeshwar Mahadev Temple', target: 2135000, opening: 1050000 - 42306,
+  society: 'DLF Woodland Heights', temple: 'Narmadeshwar Mahadev Temple', target: 3000000, opening: 1050000 - 42306,
   deadline: '2027-01-15', minDonation: 5101, homes: 984, foundationPct: 100, builtPct: 28, towers: LETTER_TOWERS,
   upi: 'Vyapar.169022715523@hdfcbank', upiQr: 'upi://pay?pa=Vyapar.169022715523@hdfcbank&pn=Default&mc=8999&tr=STQU169022715523&cu=INR',
   auditName: 'Mr. Ram', auditPhone: '9008225906', address: 'Temple site beside Towers L–T, DLF Woodland Heights, Bommasandra–Jigani Link Rd, Bengaluru',
@@ -268,7 +268,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 27;
+const SEED_VERSION = 28;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -296,6 +296,7 @@ function migrateSeeds(s) {
   const havP = new Set((s.pledges || []).map(p => p.id));
   SEED_PLEDGES.filter(p => !havP.has(p.id)).forEach(p => (s.pledges ||= []).push({ ...p }));
   if ((s.meta?.version || 1) < 11) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE };
+  if ((s.meta?.version || 1) < 28 && s.settings) s.settings.target = 3000000;   // 12 Dec: goal back to ₹30 L
   if ((s.meta?.version || 1) < 27) { const d9 = (s.sevas || []).find(x => x.id === 'seva9'); if (d9) d9.name = 'Dhwaja (temple flag)'; }
   if ((s.meta?.version || 1) < 26) { const d7 = (s.sevas || []).find(x => x.id === 'seva7'); if (d7) d7.name = 'Main temple door · East side'; if (s.sevas && !s.sevas.some(x => x.id === 'seva10')) s.sevas.push({ ...DEFAULT_SEVAS.find(x => x.id === 'seva10'), bookings: [] }); }
   if ((s.meta?.version || 1) < 25) (s.idols || []).forEach(x => { if (x.id === 'idol4' || /^Kartik/.test(x.name)) x.name = 'Lord Murugan (Kartikeya)'; });
