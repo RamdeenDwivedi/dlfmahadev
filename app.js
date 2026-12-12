@@ -1414,7 +1414,8 @@ function donateCard() {
     <div class="donate-grid">
       <div class="qr-box">
         ${qrOk ? `<img class="qr-img" src="assets/upi-qr-hdfc.jpg" alt="Temple UPI QR (HDFC Bank) for ${esc(st.upi)}" width="200" height="256"><button type="button" class="btn sm mobile-only qr-show" data-act="toggleQr">▦ Show QR to scan from another phone</button>` : ''}
-        <div class="upi-id"><span>${esc(st.upi)}</span> <button class="btn sm" data-act="copyUpi">Copy</button></div>
+        ${PAY_NOTE}
+        <div class="upi-id"><span>${esc(st.upi)}</span> <button class="btn sm" data-act="copyUpi">📋 Copy UPI ID</button></div>
         <div class="small muted">HDFC Bank · GPay · PhonePe · Paytm · Cards</div>
       </div>
       <div class="donate-body">
@@ -1451,10 +1452,11 @@ const APP_NAMES = { gpay: 'GPay', phonepe: 'PhonePe', paytm: 'Paytm' };
 const APP_PKG = { gpay: 'com.google.android.apps.nbu.paisa.user', phonepe: 'com.phonepe.app', paytm: 'net.one97.paytm' };
 const APP_IOS = { gpay: 'gpay://', phonepe: 'phonepe://', paytm: 'paytmmp://' };
 function openAppLink(app) { return IOS ? APP_IOS[app] : `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${APP_PKG[app]};end`; }
+const PAY_NOTE = `<div class="callout warn pay-note"><b>Note:</b> For now, please use the <b>📋 Copy UPI ID</b> option to pay. Copy the UPI ID, open GPay / PhonePe / Paytm › <b>Pay UPI ID</b> › paste › enter any amount.</div>`;
 const ON_PHONE = IOS || /Android|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
 function payApps(ctx) {
-  if (!ON_PHONE) return `<div class="callout info pay-desk"><b>📱 On a computer?</b> Open GPay / PhonePe / Paytm on your phone and <b>scan the QR code below</b>, then type the amount. <span class="small muted" id="${ctx}-pay-amt"></span></div>`;
-  return `<div class="pay-apps">
+  if (!ON_PHONE) return PAY_NOTE + `<div class="callout info pay-desk"><b>📱 On a computer?</b> Open GPay / PhonePe / Paytm on your phone and <b>scan the QR code below</b>, then type the amount. <span class="small muted" id="${ctx}-pay-amt"></span></div>`;
+  return PAY_NOTE + `<div class="pay-apps">
     <div class="small" style="font-weight:700;margin-bottom:6px" id="${ctx}-pay-amt">Pay</div>
     <ol class="pay-steps">
       <li>Tap your app. We copy the UPI ID and open the app:<div class="pay-app-grid">
