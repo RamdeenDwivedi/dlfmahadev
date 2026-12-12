@@ -1461,7 +1461,7 @@ function payApps(ctx) {
         <button type="button" class="btn app" data-act="payApp" data-app="gpay" data-ctx="${ctx}">GPay</button>
         <button type="button" class="btn app" data-act="payApp" data-app="phonepe" data-ctx="${ctx}">PhonePe</button>
         <button type="button" class="btn app" data-act="payApp" data-app="paytm" data-ctx="${ctx}">Paytm</button></div></li>
-      <li>In the app tap <b>Pay UPI ID</b> (PhonePe / Paytm: <b>To UPI ID</b> or <b>UPI ID / Number</b>), <b>paste</b> the UPI ID and type the amount shown above.<br><span class="small">App didn't open? Open it yourself. <button type="button" class="btn primary sm" data-act="copyUpi">📋 Copy UPI ID</button></span></li>
+      <li>In the app tap <b>Pay UPI ID</b> (PhonePe / Paytm: <b>To UPI ID</b> or <b>UPI ID / Number</b>), <b>paste</b> the UPI ID and type <b>any amount</b> you wish.<br><span class="small">App didn't open? Open it yourself. <button type="button" class="btn primary sm" data-act="copyUpi">📋 Copy UPI ID</button></span></li>
       <li>Pay, then come back here and attach the screenshot.</li>
     </ol>
     <div class="small muted" style="margin-top:6px">UPI ID: <b>${esc(S.settings.upi)}</b> · or <button type="button" class="link small" data-act="saveQr" data-ctx="${ctx}">save the QR</button> to scan from another phone.</div></div>`;
@@ -1485,7 +1485,7 @@ function updatePayBox() {
   const f = $('#modal-body form[data-form=selfDonate]'); if (!f) return;
   const amt = Math.round(+f.amount.value || 0), who = [f.tower.value.replace('Tower ', ''), f.flat.value].filter(Boolean).join('-');
   const link = payLink(amt, `Temple seva${who ? ' ' + who : ''}`);
-  const a = $('#donate-pay-amt'); if (a) a.textContent = amt > 0 ? `Pay ${inr(amt)} in 3 easy steps` : 'Choose the amount, then pay in 3 easy steps';
+  const a = $('#donate-pay-amt'); if (a) a.textContent = amt > 0 ? `Pay ${inr(amt)} in 3 easy steps` : 'Pay any amount in 3 easy steps';
   const q = $('#pay-qr'); if (q && !q.querySelector('img')) q.innerHTML = qrImg(168);
   const c = $('#pay-qr-cap'); if (c) c.innerHTML = amt > 0 ? `Scan, then enter <b>${inr(amt)}</b>` : 'Scan to pay';
 }
@@ -1503,7 +1503,7 @@ function selfDonateForm(opts = {}) {
       : `<p class="hint" style="margin-top:0">Three quick steps. Your details go only to the temple committee, for the receipt and audit.</p>`}
     <div class="step-h"><span>1</span> Choose your offering</div>
     <div class="chips">${[1101, 2101, ...TIERS.slice(0, 5)].map(t => `<button type="button" class="chip ${+d.amount === t ? 'on' : ''}" data-act="setAmt" data-v="${t}">${inr(t)}</button>`).join('')}</div>
-    <label>Amount (₹)<input name="amount" type="number" min="1" step="1" required inputmode="numeric" placeholder="Any amount, e.g. 1101" value="${esc(d.amount || '')}"></label>
+    <label>Amount (₹)<input name="amount" type="number" min="1" step="1" required inputmode="numeric" placeholder="Any amount you paid, e.g. 1101" value="${esc(d.amount || '')}"></label>
 
     <div class="step-h"><span>2</span> Pay now</div>
     <div class="paybox">
@@ -2915,7 +2915,6 @@ const ACTIONS = {
   saveQr: ds => {
     const f = $(`#modal-body form[data-form=${ds.ctx === 'sv' ? 'sevaBook2' : 'selfDonate'}]`);
     const amt = f ? Math.round(+(ds.ctx === 'sv' ? (f.how.value === 'full' ? f.share.value : f.paidNow.value) : f.amount.value) || 0) : 0;
-    if (ds.ctx !== 'sv' && !(amt > 0)) { if (f) f.amount.focus(); return toast('Choose or type the amount first'); }
     saveDraft({ payAt: Date.now() });
     const a = document.createElement('a'); a.href = QR_IMG; a.download = 'Temple-seva-UPI-QR.jpg'; document.body.appendChild(a); a.click(); a.remove();
     toast(IOS ? 'If the QR opens as a picture: press and hold it › Save to Photos. Then scan it from GPay › gallery.' : `QR saved ✓ Open GPay / PhonePe › Scan › gallery, then type ${amt ? inr(amt) : 'the amount'}`);
@@ -2923,13 +2922,13 @@ const ACTIONS = {
   payApp: async (ds, b) => {
     let amt, note;
     if (ds.ctx === 'sv') { const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return; const share = +f.share.value || 0; amt = f.how.value === 'full' ? share : Math.min(share, Math.round(+f.paidNow.value || 0)); const x = findSeva(f.seva.value); note = `Seva ${x ? x.name.slice(0, 30) : ''}`; }
-    else { const f = $('#modal-body form[data-form=selfDonate]'); if (!f) return; amt = Math.round(+f.amount.value || 0); if (!(amt > 0)) { f.amount.focus(); return toast('Choose or type the amount first'); }
+    else { const f = $('#modal-body form[data-form=selfDonate]'); if (!f) return; amt = Math.round(+f.amount.value || 0);
       const who = [f.tower.value.replace('Tower ', ''), f.flat.value].filter(Boolean).join('-'); note = `Temple seva${who ? ' ' + who : ''}`; }
     saveDraft({ payAt: Date.now() });
     // GPay, PhonePe and Paytm all refuse website payment links to this business UPI ID (tested 12 Dec),
     // so every button copies the UPI ID and just opens the app; the donor pastes it under "Pay UPI ID".
     const prefill = false;
-    const ok = await copyText(S.settings.upi, prefill ? `Opening ${APP_NAMES[ds.app]} with the UPI ID and ${inr(amt)} filled in. UPI ID also copied ✓` : `UPI ID copied ✓ In GPay tap "Pay UPI ID", paste, enter ${inr(amt)}`);
+    const ok = await copyText(S.settings.upi, prefill ? `Opening ${APP_NAMES[ds.app]} with the UPI ID and ${inr(amt)} filled in. UPI ID also copied ✓` : `UPI ID copied ✓ In ${APP_NAMES[ds.app]} tap "Pay UPI ID", paste, enter ${amt > 0 ? inr(amt) : 'any amount'}`);
     if (ok && b) { b.classList.add('copied'); setTimeout(() => b.classList.remove('copied'), 3000); }
     if (!ON_PHONE) return toast('On a computer, scan the QR code with your phone to pay 🙏');
     setTimeout(() => { location.href = prefill ? appLink(ds.app, amt, note) : openAppLink(ds.app); }, prefill ? 600 : 1200);
