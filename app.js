@@ -939,8 +939,7 @@ function renderHeader() {
   const st = S.settings, T = totals();
   $('#brand-title').textContent = `${st.temple}* · Seva Drive`;
   $('#brand-sub').textContent = `ॐ नमः शिवाय · ${st.society}${st.homes ? ` · ${st.homes} homes` : ''} · Prana Pratishtha: date yet to be confirmed · Temple name subject to change`;
-  $('#top-progress').innerHTML = `<div><b>${lakh(T.achieved)}</b> of ${lakh(st.target)} · ${T.pct.toFixed(1)}% · <b>${T.daysLeft}</b> days left</div>
-    <div class="pbar"><span class="seg-open" style="width:${pctOf(st.opening, st.target)}%"></span><span class="seg-col" style="width:${pctOf(T.collected, st.target)}%"></span></div>`;
+  $('#top-progress').innerHTML = '';   // header progress line removed on request
   const due = duePledges().length;
   $('#tabs').innerHTML = visibleTabs().map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'active' : ''}">${l}${k === 'pledges' && due ? ` <span class="badge warn">${due}</span>` : ''}${k === 'seva' && sevaOpen() ? ` <span class="badge hot pulse">${sevaDaysLeft() ? sevaDaysLeft() + 'd left' : 'last day'}</span>` : ''}${k === 'collections' && ONL.items && ONL.items.some(x => x.status === 'New') ? ` <span class="badge warn">${ONL.items.filter(x => x.status === 'New').length}</span>` : ''}</button>`).join('')
     + (ADMIN ? `<button class="view-tag admin" data-act="adminLogout" title="Switch to the public view">🔓 Admin · Exit</button>` : '');

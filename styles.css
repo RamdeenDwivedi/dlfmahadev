@@ -614,3 +614,4 @@ h1.brand-title { margin: 0; font-size: inherit; font-weight: inherit; line-heigh
 .pay-app-grid .btn.app[data-app=paytm] { border-color: #00b9f1; color: #0a7fb0; }
 @media (prefers-color-scheme: dark) { .pay-app-grid .btn.app { color: inherit !important; } }
 .sv-min { display: block; font-weight: 400; }
+.top-progress:empty { display: none; }
