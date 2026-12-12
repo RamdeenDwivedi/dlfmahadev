@@ -615,3 +615,11 @@ h1.brand-title { margin: 0; font-size: inherit; font-weight: inherit; line-heigh
 @media (prefers-color-scheme: dark) { .pay-app-grid .btn.app { color: inherit !important; } }
 .sv-min { display: block; font-weight: 400; }
 .top-progress:empty { display: none; }
+.top10-card { border: 2px solid var(--gold); background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 12%, transparent), transparent 60%); }
+.t10-perks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.t10-perks div { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 10px; background: var(--surface, rgba(127,127,127,.08)); font-size: 1.3rem; }
+.t10-perks b { font-size: .95rem; } .t10-perks small { font-size: .8rem; opacity: .75; }
+.lvl-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.lvl { display: flex; flex-direction: column; align-items: center; min-width: 96px; min-height: 48px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line, #ccc); background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.lvl.top10 { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.lvl small { font-size: .72rem; }

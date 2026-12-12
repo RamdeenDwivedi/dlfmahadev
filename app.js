@@ -119,22 +119,21 @@ const EVIDENCE = [
   ['Our community, every festival', [['fest-ratha-yatra.jpg', 'Ratha Yatra 2026'], ['fest-bhajan.jpg', 'Bhajan sandhya'], ['fest-ganesh-2.jpg', 'Ganesh Chaturthi'], ['fest-ganesh-1.jpg', 'Ganesh puja'], ['fest-onam-1.jpg', 'Onam celebrations'], ['fest-onam-2.jpg', 'Onam'], ['fest-chhath.jpg', 'Chhath Puja'], ['fest-rajyotsava.jpg', 'Kannada Rajyotsava']]],
   ['Drive updates & recognition', [['brief-all-in-one.png', 'All-in-one seva & progress brief'], ['drive-poster.jpg', 'Day 1–3 drive update poster'], ['donor-plaque-reference.jpg', 'Reference: black-stone donor plaque']]],
 ];
+// 12 Dec 2026: sponsorship goal ₹10 lakh. Every seva is one of the levels ₹51,000 · ₹1,00,000 · ₹1,11,000 · ₹1,21,000 · ₹1,51,000 · ₹2,00,000.
+const SPONSOR_LEVELS = [51000, 100000, 111000, 121000, 151000, 200000];
+const SPONSOR_GOAL = 1000000;
 const DEFAULT_SEVAS = [
-  ['seva0', 'Garbhagriha (sanctum)', 500000, 1], ['seva1', 'Electricity, water & ground works', 500000, 1], ['seva2', 'Shikhara & Kalash', 250000, 1],
-  ['seva3', 'Stone pillar', 125000, 4], ['seva5', 'Mandap floor & Pradakshina', 100000, 1], ['seva7', 'Main temple door', 100000, 1],
-  ['seva6', 'Deepa Stambh & Akhand Jyoti (temple lamp)', 50000, 1], ['seva8', 'Temple bells (Ghanta)', 51000, 1], ['seva9', 'Dhwaja & Trishul', 51000, 1],
-].map(([id, name, amount, slots]) => ({ id, name, amount, slots, bookings: [] }));
-// Prana Pratishtha Mahotsav (15 Dec 2026) event sevas, ₹1 lakh each (added 2 Dec 2026)
-const EVENT_SEVAS = [
-  ['ev1', 'Maha Bhandara (prasad for the whole society)'], ['ev2', 'Tent, pandal & seating'], ['ev3', 'Flower decoration (pushpa alankar)'],
-  ['ev4', 'Havan & yagna samagri (5 days)'], ['ev5', 'Vedic pandits & rituals'], ['ev6', 'Kalash Yatra & Shobha Yatra'],
-  ['ev7', 'Daily prasad & sweets (5 days)'], ['ev8', 'Tea, breakfast & refreshments for devotees'], ['ev9', 'Sound, lights & LED screen'],
-  ['ev10', 'Bhajan Sandhya & cultural evening'], ['ev11', 'Vastra, shringar & pooja items for the deities'], ['ev12', 'Water, cleanliness & volunteer arrangements'],
-].map(([id, name]) => ({ id, name, amount: 100000, slots: 1, group: 'event', bookings: [] }));
+  ['seva0', 'Garbhagriha (sanctum)', 200000], ['seva2', 'Shikhara & Kalash', 151000], ['seva7', 'Main temple door', 111000],
+  ['seva5', 'Mandap floor & Pradakshina', 100000], ['seva6', 'Deepa Stambh & Akhand Jyoti (temple lamp)', 51000], ['seva8', 'Temple bells (Ghanta)', 51000],
+  ['seva9', 'Dhwaja & Trishul', 51000],
+].map(([id, name, amount]) => ({ id, name, amount, slots: 1, bookings: [] }));
+// Prana Pratishtha Mahotsav sevas
+const EVENT_SEVAS = [['ev1', 'Maha Bhandara (prasad for the whole society)', 121000], ['ev3', 'Flower decoration & pandal', 51000]]
+  .map(([id, name, amount]) => ({ id, name, amount, slots: 1, group: 'event', bookings: [] }));
 DEFAULT_SEVAS.push(...EVENT_SEVAS);
 const DEFAULT_IDOLS = [
   ['Narmadeshwar Shivling', 'Shri Murali ji', 0, ''], ['Ganesh Ji', 'Shri Deepak ji', 0, ''], ['Hanuman Ji', 'Gupt Daan 🙏', 0, 'Red stone murti · ₹21,000 received · still open for donations'],
-  ['Nandi Ji', 'Gupt Daan 🙏', 100000, 'Black stone murti & Pratishtha · ₹21,000 booking received · balance by 10 Jan'], ['Kartik Ji', '', 50000, 'Marble murti'], ['Mata Parvati', '', 50000, 'Marble murti'],
+  ['Nandi Ji', 'Gupt Daan 🙏', 100000, 'Black stone murti & Pratishtha · ₹21,000 booking received · balance by 10 Jan'], ['Kartik Ji', '', 51000, 'Marble murti'], ['Mata Parvati', '', 51000, 'Marble murti'],
 ].map(([name, sponsor, amount, note], i) => ({ id: 'idol' + i, name, sponsor, amount, note }));
 const FILMS = {
   short: { label: '1-minute film', en: 'film-1min-en.mp4', hi: 'film-1min-hi.mp4', poster: 'poster-1min.jpg',
@@ -265,7 +264,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 21;
+const SEED_VERSION = 22;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -293,6 +292,11 @@ function migrateSeeds(s) {
   const havP = new Set((s.pledges || []).map(p => p.id));
   SEED_PLEDGES.filter(p => !havP.has(p.id)).forEach(p => (s.pledges ||= []).push({ ...p }));
   if ((s.meta?.version || 1) < 11) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE };
+  if ((s.meta?.version || 1) < 22) {   // ₹10 lakh sponsorship catalog
+    const old = s.sevas || [];
+    s.sevas = DEFAULT_SEVAS.map(d => { const o = old.find(x => x.id === d.id); return { ...d, bookings: o ? o.bookings || [] : [] }; });
+    (s.idols || []).forEach(x => { if ((x.name === 'Kartik Ji' || x.name === 'Mata Parvati') && x.amount === 50000) x.amount = 51000; });
+  }
   if ((s.meta?.version || 1) < 21) (s.idols || []).forEach(x => { const d = DEFAULT_IDOLS.find(y => y.name === x.name); if (d && (x.name === 'Hanuman Ji' || x.name === 'Nandi Ji')) x.note = d.note; });
   if ((s.meta?.version || 1) < 20 && s.settings && (s.settings.deadline || '') < '2027-01-15') s.settings.deadline = '2027-01-15';   // drive extended to 15 Jan 2027
   s.meta = { version: SEED_VERSION };
@@ -749,7 +753,7 @@ function sevaSpotlight() {
     <div class="spot-top">
       <div><div class="spot-flag"><span class="live-dot"></span> LIMITED PERIOD · FIRST COME, FIRST SERVED</div>
         <h2>Dedicate a part of Mahadev's home in your family's name</h2>
-        <p>${open.length} sevas still open · share in parts from ₹1 L · pay in instalments · top 10 donors on the black-stone plaque*</p></div>
+        <p>${open.length} sevas open · ₹51,000 to ₹2 lakh · pay a booking amount, the rest in instalments · 🏆 Top 10 sponsors sit in the first-day pooja and are carved on the black-stone plaque*</p></div>
       <div class="spot-clock"><span>Seva booking closes in</span><b data-countdown>${sevaCountdown()}</b><small>${fmtD(SEVA_FREEZE)}</small></div>
     </div>
     <div class="spot-track" aria-label="Open sevas"><div class="spot-belt">${chips}${chips}</div></div>
@@ -1016,6 +1020,7 @@ RENDER.dashboard = () => {
   </section>
   ${newsCard()}
   ${sevaSpotlight()}
+  ${top10Card()}
 
   <section class="kpis">
     ${ADMIN ? kpi('Today', inr(T.todayAmt), `${T.todayCount} donor${T.todayCount === 1 ? '' : 's'}`) : ''}
@@ -1143,6 +1148,20 @@ function honourRoll() {
 }
 const honourRow = (x, i) => `<li><span class="rank">${i + 1}</span><span><b>${esc(x.donor)}</b><small>${esc(x.note)}${x.split ? ` · ${esc(x.split)}` : ''}</small></span>
     <span class="r"><b>${inr(x.amount)}</b>${x.committed ? `<small>${esc(x.committed)}</small>` : ''}</span></li>`;
+// what it takes today to enter the Top 10 (the 10th highest contribution)
+function top10Entry() { const all = honourRoll().map(x => +x.amount || 0).sort((a, b) => b - a); return all.length >= 10 ? all[9] : 0; }
+function top10Card() {
+  if (!sevaOpen()) return '';
+  const e = top10Entry(), k = sevaStats(), left = Math.max(0, SPONSOR_GOAL - k.bookedValue);
+  const levels = SPONSOR_LEVELS.map(a => `<button type="button" class="lvl ${e && a > e ? 'top10' : ''}" data-act="sevaPick" data-mode="any"><b>${inr(a)}</b>${e && a > e ? '<small>🏆 Top 10</small>' : ''}</button>`).join('');
+  return `<section class="card top10-card">
+    <div class="card-h"><h2>🏆 Be among the Top 10 sponsors</h2><span class="muted small">Sponsorship goal ${lakh(SPONSOR_GOAL)} · ${lakh(left)} still open</span></div>
+    <div class="t10-perks"><div>🪔<b>Sit in the first-day pooja</b><small>morning or evening session</small></div><div>🪨<b>Name carved in black stone</b><small>on the donor plaque, forever</small></div><div>🎉<b>Sponsors' day</b><small>a special day of honour</small></div></div>
+    <p style="margin:10px 0 6px">${e ? `Today, a contribution of <b>${inr(e + 1)}</b> or more enters the Top 10.` : 'The Top 10 is still open. Every sponsor today is in it.'} Choose your level:</p>
+    <div class="lvl-row">${levels}</div>
+    <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn primary glow" data-act="sevaPick" data-mode="any">🙏 Choose my seva</button><button class="btn wa" data-act="shareSevas">💬 Invite a family</button></div>
+    <p class="hint">* Terms &amp; conditions apply. Ranking by total confirmed contribution; seats and plaque order decided by the Temple Committee.</p></section>`;
+}
 function yajmanList() {
   loadLedger();
   const all = honourRoll();
@@ -1886,6 +1905,7 @@ RENDER.seva = () => {
   const k = sevaStats(), st = S.settings;
   return `
   ${sevaBanner()}
+  ${top10Card()}
   ${sevaAdmin()}
   <section class="kpis">
     ${kpi('Sponsorship progress', `${pctOf(k.bookedValue, k.value).toFixed(0)}%`, `${lakh(k.bookedValue)} of ${lakh(k.value)} booked`)}
@@ -1893,7 +1913,7 @@ RENDER.seva = () => {
     ${kpi('Idols sponsored', `${(S.idols || []).filter(x => x.sponsor).length} / ${(S.idols || []).length}`, '')}
     ${kpi('Family seva from', inr(st.minDonation), 'any amount welcome')}
   </section>
-  <section class="card"><div class="card-h"><h2>🪔 Prana Pratishtha Mahotsav sevas</h2><span class="muted small">Sponsor a part of the celebration · ₹1 lakh each · instalments welcome · <i>date yet to be confirmed</i></span></div>
+  <section class="card"><div class="card-h"><h2>🪔 Prana Pratishtha Mahotsav sevas</h2><span class="muted small">Sponsor a part of the celebration · ₹51,000 to ₹1,21,000 · instalments welcome · <i>date yet to be confirmed</i></span></div>
     <div class="table-wrap"><table class="rtable seva-table"><thead><tr><th>Mahotsav seva</th><th class="r">Offering</th><th>Progress</th><th>Sponsors</th><th></th></tr></thead><tbody>
     ${sevaRows((S.sevas || []).filter(x => x.group === 'event'))}</tbody></table></div>
     <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><a class="btn sm" href="assets/mahotsav-seva-slide.jpg" download="Prana-Pratishtha-seva-slide.jpg">🖼 Download Mahotsav seva slide</a></div>
@@ -1913,8 +1933,8 @@ RENDER.seva = () => {
       <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn primary glow" data-act="selfDonate">🙏 Donate now · any amount</button><button class="btn" data-act="selfDonate">🧾 Already paid? Send details</button></div>
       <p><b>Tan • Man • Dhan</b> — time, prayers and sacred offerings are all seva.</p>
       <ul class="small" style="padding-left:18px;display:grid;gap:6px">
-        <li><b>Black-stone donor plaque:</b> the <b>top 10 donor families</b> are engraved permanently beside the temple <span class="muted">(terms &amp; conditions apply)</span>.</li>
-        <li><b>Honoured at the Prana Pratishtha:</b> seva sponsors and the top contributors are honoured during the Mahotsav.</li>
+        <li><b>🏆 Top 10 sponsors:</b> the 10 highest sponsors sit for the <b>first-day pooja</b> of the Prana Pratishtha (morning or evening session), and their names are <b>carved on the black-stone plaque</b> beside the temple <span class="muted">(terms &amp; conditions apply)</span>.</li>
+        <li><b>Sponsors' day:</b> all seva sponsors are invited for a special day of honour at the temple.</li>
         <li><b>Full accountability:</b> every rupee receipted and shared on the weekly ledger.</li>
       </ul>
       <div class="callout info"><b>HDFC UPI:</b> ${esc(st.upi)} <button class="btn sm" data-act="copyUpi">Copy</button><br><span class="small">GPay • PhonePe • Paytm • Cards • NetBanking · after paying, tap <b>Already paid? Send details</b> with your screenshot, or reserve a seva above and pay in instalments</span></div>
@@ -2918,7 +2938,7 @@ const ACTIONS = {
     const open = S.sevas.map(x => [x, sevaVal(x)]).filter(([, v]) => v.open);
     const line = ([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`;
     const ev = open.filter(([x]) => x.group === 'event').map(line).join('\n');
-    openWA('', `🔱 *Dedicate a part of Mahadev's home* — ${S.settings.temple}\n⏳ First come, first served · booking closes on *${fmtD(SEVA_FREEZE)}*\n\n${open.filter(([x]) => x.group !== 'event').map(([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`).join('\n')}${ev ? `\n\n🪔 *Prana Pratishtha Mahotsav sevas* (date yet to be confirmed):\n${ev}` : ''}\n\nBig sevas can be shared in parts (₹1 L, 2 L, 3 L, 4 L) and paid in instalments, not all at once.\nFamily seva from ${inr(S.settings.minDonation)} • UPI: ${S.settings.upi}\n📞 To book a seva: *${S.settings.auditName} · ${fmtPhone(S.settings.auditPhone)}* (call or WhatsApp)\n🌐 See all sevas: ${siteLink()}#seva\nHar Har Mahadev 🙏`);
+    openWA('', `🔱 *Dedicate a part of Mahadev's home* — ${S.settings.temple}\n⏳ First come, first served · booking closes on *${fmtD(SEVA_FREEZE)}*\n\n${open.filter(([x]) => x.group !== 'event').map(([x, v]) => `• ${x.name}: ${inr(x.amount)}${x.slots > 1 ? ' each' : ''}${v.booked ? ` (${lakh(v.open)} still open)` : ''}${v.parts.length ? ` · parts of ${v.parts.map(a => lakh(a)).join('/')}` : ''}`).join('\n')}${ev ? `\n\n🪔 *Prana Pratishtha Mahotsav sevas* (date yet to be confirmed):\n${ev}` : ''}\n\nSevas from ₹51,000 to ₹2 lakh · pay a booking amount now, the rest in instalments.\n🏆 Top 10 sponsors sit in the first-day pooja and are carved on the black-stone plaque.\nFamily seva from ${inr(S.settings.minDonation)} • UPI: ${S.settings.upi}\n📞 To book a seva: *${S.settings.auditName} · ${fmtPhone(S.settings.auditPhone)}* (call or WhatsApp)\n🌐 See all sevas: ${siteLink()}#seva\nHar Har Mahadev 🙏`);
   },
   setIdol: ds => {
     const x = S.idols.find(v => v.id === ds.id);
