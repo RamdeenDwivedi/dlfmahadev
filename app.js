@@ -841,7 +841,8 @@ function updateSevaForm() {
   $('#sv-plan').innerHTML = share ? `Your plan: <b>${inr(share)}</b> reserved${now ? ` · <b>${inr(now)}</b> now` : ''}${bal ? ` · <b>${inr(bal)}</b> by ${fmtD(f.next.value || addDays(today(), 14))}` : ' · paid in full 🙏'}` : '';
   const x = findSeva(f.seva.value), link = payLink(now, `Seva ${x ? x.name.slice(0, 30) : ''}`);
   const a = $('#sv-pay-amt'); if (a) a.textContent = now ? `Pay ${inr(now)} in 3 easy steps` : 'Pay in 3 easy steps';
-  const q = $('#sv-qr'); if (q && q.dataset.link !== link) { q.dataset.link = link; loadQrLib().then(QR => { if (q.dataset.link !== link) return; q.innerHTML = ''; new QR(q, { text: link, width: 150, height: 150, correctLevel: QR.CorrectLevel.M }); $('#sv-qr-cap').textContent = `Scan to pay ${inr(now)}`; }).catch(() => { q.innerHTML = '<img src="assets/upi-qr.png" width="150" height="150" alt="UPI QR">'; }); }
+  const q = $('#sv-qr'); if (q && !q.querySelector('img')) q.innerHTML = qrImg(150);
+  const qc = $('#sv-qr-cap'); if (qc) qc.innerHTML = now ? `Scan, then enter <b>${inr(now)}</b>` : 'Scan to pay';
 }
 function sevaBookedScreen(r, x) {
   const st = S.settings, bal = r.share - r.paidNow;
@@ -1408,7 +1409,7 @@ function donateCard() {
   return `<section class="card donate" id="donate">
     <div class="donate-grid">
       <div class="qr-box">
-        ${qrOk ? `<img class="qr-img" src="assets/upi-qr.png" alt="UPI QR code for ${esc(st.upi)}" width="200" height="200"><button type="button" class="btn sm mobile-only qr-show" data-act="toggleQr">▦ Show QR to scan from another phone</button>` : ''}
+        ${qrOk ? `<img class="qr-img" src="assets/upi-qr-hdfc.jpg" alt="Temple UPI QR (HDFC Bank) for ${esc(st.upi)}" width="200" height="256"><button type="button" class="btn sm mobile-only qr-show" data-act="toggleQr">▦ Show QR to scan from another phone</button>` : ''}
         <div class="upi-id"><span>${esc(st.upi)}</span> <button class="btn sm" data-act="copyUpi">Copy</button></div>
         <div class="small muted">HDFC Bank · GPay · PhonePe · Paytm · Cards</div>
       </div>
@@ -1443,12 +1444,12 @@ function appLink(app, amount, note) {
 }
 const ON_PHONE = IOS || /Android|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
 function payApps(ctx) {
-  if (!ON_PHONE) return `<div class="callout info pay-desk"><b>📱 On a computer?</b> Open GPay / PhonePe / Paytm on your phone and <b>scan the QR code below</b>, the amount is filled in. <span class="small muted" id="${ctx}-pay-amt"></span></div>`;
+  if (!ON_PHONE) return `<div class="callout info pay-desk"><b>📱 On a computer?</b> Open GPay / PhonePe / Paytm on your phone and <b>scan the QR code below</b>, then type the amount. <span class="small muted" id="${ctx}-pay-amt"></span></div>`;
   return `<div class="pay-apps">
     <div class="small" style="font-weight:700;margin-bottom:6px" id="${ctx}-pay-amt">Pay</div>
     <ol class="pay-steps">
       <li><button type="button" class="btn primary" data-act="saveQr" data-ctx="${ctx}">⬇ Save payment QR</button></li>
-      <li>Open <b>GPay, PhonePe, Paytm</b> or your bank app › <b>Scan</b> › tap the <b>🖼 gallery</b> icon › choose the saved QR. The amount is already filled in.</li>
+      <li>Open <b>GPay, PhonePe, Paytm</b> or your bank app › <b>Scan</b> › tap the <b>🖼 gallery</b> icon › choose the saved QR. <b>Type the amount</b> shown above.</li>
       <li>Pay, then come back here and attach the screenshot.</li>
     </ol>
     <div class="small muted" style="margin-top:6px">Or open directly: <button type="button" class="btn sm app" data-act="payApp" data-app="phonepe" data-ctx="${ctx}">PhonePe</button> <button type="button" class="btn sm app" data-act="payApp" data-app="paytm" data-ctx="${ctx}">Paytm</button> · or <button type="button" class="link small" data-act="copyUpi">copy the UPI ID</button> and pay to it.<br>GPay does not open from websites for business UPI IDs, so please use the QR with GPay.</div></div>`;
@@ -1461,6 +1462,8 @@ function payLink(amount, note) {
   const u = base.replace(/([?&])(am|tn|pn)=[^&]*/g, '$1').replace(/&&+/g, '&').replace(/\?&/, '?').replace(/&$/, '');
   return `${u}&pn=${encodeURIComponent('WHAOWACULTURAL FUND ASSOCIATION')}${amount > 0 ? `&am=${(+amount).toFixed(2)}` : ''}&tn=${encodeURIComponent((note || 'Temple seva').slice(0, 50))}`;
 }
+const QR_IMG = 'assets/upi-qr-hdfc.jpg';
+const qrImg = w => `<img class="qr-official" src="${QR_IMG}" alt="Temple UPI QR (HDFC Bank)" width="${w}" height="${Math.round(w * 920 / 720)}">`;
 let QRLIB = null;
 function loadQrLib() {
   if (QRLIB) return QRLIB;
@@ -1471,10 +1474,8 @@ function updatePayBox() {
   const amt = Math.round(+f.amount.value || 0), who = [f.tower.value.replace('Tower ', ''), f.flat.value].filter(Boolean).join('-');
   const link = payLink(amt, `Temple seva${who ? ' ' + who : ''}`);
   const a = $('#donate-pay-amt'); if (a) a.textContent = amt > 0 ? `Pay ${inr(amt)} in 3 easy steps` : 'Choose the amount, then pay in 3 easy steps';
-  const q = $('#pay-qr'); if (!q || q.dataset.link === link) return;
-  q.dataset.link = link;
-  loadQrLib().then(QR => { if (q.dataset.link !== link) return; q.innerHTML = ''; new QR(q, { text: link, width: 168, height: 168, correctLevel: QR.CorrectLevel.M }); const c = $('#pay-qr-cap'); if (c) c.textContent = amt > 0 ? `Scan to pay ${inr(amt)}` : 'Scan to pay'; })
-    .catch(() => { q.innerHTML = `<img src="assets/upi-qr.png" alt="Temple UPI QR" width="168" height="168">`; });
+  const q = $('#pay-qr'); if (q && !q.querySelector('img')) q.innerHTML = qrImg(168);
+  const c = $('#pay-qr-cap'); if (c) c.innerHTML = amt > 0 ? `Scan, then enter <b>${inr(amt)}</b>` : 'Scan to pay';
 }
 function saveDraft(extra = {}) {
   const f = $('#modal-body form[data-form=selfDonate]'); if (!f) return;
@@ -2900,15 +2901,12 @@ const ACTIONS = {
 
   setAmt: ds => { const i = $('#modal-body [name=amount]'); if (!i) return; i.value = ds.v; document.querySelectorAll('#modal-body .chip[data-v]').forEach(c => c.classList.toggle('on', c.dataset.v === ds.v)); updatePayBox(); saveDraft(); },
   saveQr: ds => {
-    const box = $(ds.ctx === 'sv' ? '#sv-qr' : '#pay-qr'), cv = box && box.querySelector('canvas'), im = box && box.querySelector('img');
     const f = $(`#modal-body form[data-form=${ds.ctx === 'sv' ? 'sevaBook2' : 'selfDonate'}]`);
     const amt = f ? Math.round(+(ds.ctx === 'sv' ? (f.how.value === 'full' ? f.share.value : f.paidNow.value) : f.amount.value) || 0) : 0;
     if (ds.ctx !== 'sv' && !(amt > 0)) { if (f) f.amount.focus(); return toast('Choose or type the amount first'); }
-    let url = 'assets/upi-qr.png';
-    try { if (cv) { const c = document.createElement('canvas'), pad = 24; c.width = cv.width + pad * 2; c.height = cv.height + pad * 2 + 40; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(cv, pad, pad); g.fillStyle = '#000'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(`Temple seva ${amt ? '₹' + amt.toLocaleString('en-IN') : ''}`, c.width / 2, c.height - 16); url = c.toDataURL('image/png'); } else if (im && im.src) url = im.src; } catch (e) {}
     saveDraft({ payAt: Date.now() });
-    const a = document.createElement('a'); a.href = url; a.download = `Temple-seva-QR-${amt || ''}.png`; document.body.appendChild(a); a.click(); a.remove();
-    toast(IOS ? 'If the QR opens as a picture: press and hold it › Save to Photos. Then scan it from GPay › gallery.' : 'QR saved ✓ Now open GPay / PhonePe › Scan › gallery');
+    const a = document.createElement('a'); a.href = QR_IMG; a.download = 'Temple-seva-UPI-QR.jpg'; document.body.appendChild(a); a.click(); a.remove();
+    toast(IOS ? 'If the QR opens as a picture: press and hold it › Save to Photos. Then scan it from GPay › gallery.' : `QR saved ✓ Open GPay / PhonePe › Scan › gallery, then type ${amt ? inr(amt) : 'the amount'}`);
   },
   payApp: ds => {
     let amt, note;

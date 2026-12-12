@@ -419,10 +419,11 @@ dialog::backdrop { background: rgba(20, 12, 4, .55); }
 .btn.big { width: 100%; justify-content: center; min-height: 52px; font-size: 1.05rem; }
 .btn.disabled { opacity: .55; }
 .pay-qr-wrap { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-#pay-qr { width: 168px; height: 168px; background: #fff; padding: 6px; border-radius: 10px; box-sizing: content-box; }
-#pay-qr img, #pay-qr canvas { width: 168px !important; height: 168px !important; display: block; }
+#pay-qr, #sv-qr { width: 168px; border-radius: 10px; overflow: hidden; }
+#pay-qr img, #sv-qr img, .qr-official { width: 100% !important; height: auto !important; display: block; }
+.donate .qr-box .qr-img { max-width: 220px; height: auto; border-radius: 10px; }
 .donate-form details summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
-@media (hover: none) and (pointer: coarse) { .pay-qr-wrap #pay-qr { width: 120px; height: 120px; } #pay-qr img, #pay-qr canvas { width: 120px !important; height: 120px !important; } }
+@media (hover: none) and (pointer: coarse) { .pay-qr-wrap #pay-qr, .pay-qr-wrap #sv-qr { width: 150px; } }
 .btn.big-cta { font-size: 1.05rem; padding-inline: 22px; }
 
 /* Tower-wise progress */
