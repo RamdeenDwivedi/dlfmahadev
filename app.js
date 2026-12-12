@@ -1194,7 +1194,7 @@ function towerList() {
 // Honour roll: special sponsors confirmed by the committee + the WH register (before the drive) + paid receipts in the drive book.
 // Gupt Daan donors are never named. Corrections come from the Temple Committee (Mr. Ram).
 const HONOUR_SPECIAL = [
-  { donor: 'Gupt Daan 🙏', note: 'Received: Ghanta ₹11,000 · Nandi Ji ₹21,000', amount: 150000, committed: 'committed · ₹1,18,000 pending' },
+  { donor: 'Gupt Daan 🙏', note: 'Received ₹53,000: Ghanta ₹11,000 · Nandi Ji ₹21,000 · Hanuman Ji ₹21,000', amount: 171000, committed: 'committed · ₹1,18,000 pending' },
   { donor: 'Shri Murali ji', note: 'Narmadeshwar Shivling', amount: 50000 },
 ];
 const normName = n => String(n || '').toLowerCase().replace(/\b(mr|mrs|ms|shri|smt|dr|ji)\b\.?/g, '').replace(/[^a-z]/g, '');
@@ -1996,7 +1996,7 @@ function sevaItem(x) {
   if (!ADMIN) {
     const given = SEVA_GIVEN[x.id] ? ' · Gupt Daan 🙏' : '';
     if (x.id === 'seva0') return `<div class="sv-row featured"><div class="sv-main"><span class="sv-star">🌟 Signature seva</span><b>${esc(x.name)}</b>
-      <ul class="sv-feat"><li>Your family name at the <b>sanctum entrance</b></li><li>First <b>abhishek &amp; aarti</b> with the priests on Prana Pratishtha day</li><li>Seat in the <b>Day 1 pooja</b> + name carved in black stone</li></ul>
+      <ul class="sv-feat"><li>Your family name <b>carved in the black stone</b></li><li>First <b>abhishek &amp; aarti</b> with the priests on Prana Pratishtha day</li><li>Seat in the <b>Day 1 pooja</b></li></ul>
       ${v.booked ? `<div class="sv-bar"><span style="width:${Math.max(4, v.pct)}%"></span></div>` : ''}<small>${v.open ? (v.parts.length ? `Can be shared by two families: ${v.parts.map(a => lakh(a)).join(' / ')} each*` : '') : '✓ Fully sponsored 🙏'}</small></div>
       <div class="sv-side"><b>${inr(x.amount * x.slots)}</b>${v.open && sevaOpen() ? `<button class="btn sm primary" data-act="chooseSeva" data-seva="${x.id}">Choose</button>` : ''}</div></div>`;
     if (SEVA_COMMIT[x.id]) return `<div class="sv-row sponsored"><div class="sv-main"><b>${esc(x.name)}</b><div class="sv-bar"><span style="width:${Math.max(4, v.pct)}%"></span></div><small>✓ <b>Sponsored · Gupt Daan 🙏</b> · ${lakh(v.booked)} received · ${lakh(v.due)} in the next instalment</small></div><div class="sv-side"><b>${inr(x.amount * x.slots)}</b></div></div>`;
