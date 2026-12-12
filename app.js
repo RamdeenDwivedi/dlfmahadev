@@ -1447,17 +1447,21 @@ function appLink(app, amount, note) {
   const q = off ? off.replace(/(^|&)am=[^&]*/g, '') + (amount > 0 ? `&am=${(+amount).toFixed(2)}` : '') : `pa=${String(st.upi).toLowerCase().replace(/[^a-z0-9.@_-]/g, '')}&pn=${encodeURIComponent('WHAOWACULTURAL FUND ASSOCIATION')}${amount > 0 ? `&am=${(+amount).toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent((note || 'Temple seva').slice(0, 50))}`;
   return { gpay: IOS ? `gpay://upi/pay?${q}` : `tez://upi/pay?${q}`, phonepe: `phonepe://pay?${q}`, paytm: `paytmmp://pay?${q}`, upi: `upi://pay?${q}` }[app];
 }
+const APP_NAMES = { gpay: 'GPay', phonepe: 'PhonePe', paytm: 'Paytm' };
+const APP_PKG = { gpay: 'com.google.android.apps.nbu.paisa.user', phonepe: 'com.phonepe.app', paytm: 'net.one97.paytm' };
+const APP_IOS = { gpay: 'gpay://', phonepe: 'phonepe://', paytm: 'paytmmp://' };
+function openAppLink(app) { return IOS ? APP_IOS[app] : `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${APP_PKG[app]};end`; }
 const ON_PHONE = IOS || /Android|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
 function payApps(ctx) {
   if (!ON_PHONE) return `<div class="callout info pay-desk"><b>📱 On a computer?</b> Open GPay / PhonePe / Paytm on your phone and <b>scan the QR code below</b>, then type the amount. <span class="small muted" id="${ctx}-pay-amt"></span></div>`;
   return `<div class="pay-apps">
     <div class="small" style="font-weight:700;margin-bottom:6px" id="${ctx}-pay-amt">Pay</div>
     <ol class="pay-steps">
-      <li>Tap your app, the amount is filled in:<div class="pay-app-grid">
+      <li>Tap your app. We copy the UPI ID for you and open the app:<div class="pay-app-grid">
         <button type="button" class="btn app" data-act="payApp" data-app="gpay" data-ctx="${ctx}">GPay</button>
         <button type="button" class="btn app" data-act="payApp" data-app="phonepe" data-ctx="${ctx}">PhonePe</button>
         <button type="button" class="btn app" data-act="payApp" data-app="paytm" data-ctx="${ctx}">Paytm</button></div></li>
-      <li>App shows an error? <button type="button" class="btn primary sm" data-act="copyUpi">📋 Copy UPI ID</button><br><span class="small">Then in the app tap <b>Pay UPI ID / To UPI ID</b>, paste it and type the amount.</span></li>
+      <li>In the app tap <b>Pay UPI ID</b> (PhonePe / Paytm: <b>To UPI ID</b>), <b>paste</b> the UPI ID and type the amount shown above.<br><span class="small">App didn't open? Open it yourself. <button type="button" class="btn primary sm" data-act="copyUpi">📋 Copy UPI ID</button></span></li>
       <li>Pay, then come back here and attach the screenshot.</li>
     </ol>
     <div class="small muted" style="margin-top:6px">UPI ID: <b>${esc(S.settings.upi)}</b> · or <button type="button" class="link small" data-act="saveQr" data-ctx="${ctx}">save the QR</button> to scan from another phone.</div></div>`;
@@ -2916,15 +2920,17 @@ const ACTIONS = {
     const a = document.createElement('a'); a.href = QR_IMG; a.download = 'Temple-seva-UPI-QR.jpg'; document.body.appendChild(a); a.click(); a.remove();
     toast(IOS ? 'If the QR opens as a picture: press and hold it › Save to Photos. Then scan it from GPay › gallery.' : `QR saved ✓ Open GPay / PhonePe › Scan › gallery, then type ${amt ? inr(amt) : 'the amount'}`);
   },
-  payApp: ds => {
+  payApp: async (ds, b) => {
     let amt, note;
     if (ds.ctx === 'sv') { const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return; const share = +f.share.value || 0; amt = f.how.value === 'full' ? share : Math.min(share, Math.round(+f.paidNow.value || 0)); const x = findSeva(f.seva.value); note = `Seva ${x ? x.name.slice(0, 30) : ''}`; }
     else { const f = $('#modal-body form[data-form=selfDonate]'); if (!f) return; amt = Math.round(+f.amount.value || 0); if (!(amt > 0)) { f.amount.focus(); return toast('Choose or type the amount first'); }
       const who = [f.tower.value.replace('Tower ', ''), f.flat.value].filter(Boolean).join('-'); note = `Temple seva${who ? ' ' + who : ''}`; }
     saveDraft({ payAt: Date.now() });
-    const phone = IOS || /Android|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
-    location.href = appLink(ds.app, amt, note);
-    if (!phone) toast('On a computer, scan the QR code with your phone to pay 🙏');
+    // Payment apps reject web payment links to this business UPI ID, so: copy the UPI ID, then just open the app.
+    const ok = await copyText(S.settings.upi, `UPI ID copied ✓ In ${APP_NAMES[ds.app]} tap "Pay UPI ID", paste, enter ${inr(amt)}`);
+    if (ok && b) { b.classList.add('copied'); setTimeout(() => b.classList.remove('copied'), 3000); }
+    if (!ON_PHONE) return toast('On a computer, scan the QR code with your phone to pay 🙏');
+    setTimeout(() => { location.href = openAppLink(ds.app); }, 1200);
   },
   catAdd: () => { const tb = $('#cat-rows'); if (!tb) return; const id = 's' + Date.now().toString(36).slice(-6);
     tb.insertAdjacentHTML('beforeend', `<tr data-row="${id}"><td><input name="cname" placeholder="New seva" aria-label="Seva name" required></td><td><input name="camount" type="number" min="1000" step="1000" value="51000" list="lvls" aria-label="Amount" required></td><td><select name="cgroup" aria-label="Section"><option value="">Temple</option><option value="event">Mahotsav</option></select></td><td><button type="button" class="btn sm ghost" data-act="catRm">Remove</button></td></tr>`); tb.lastElementChild.querySelector('input').focus(); },
