@@ -658,7 +658,9 @@ function evidenceItems() {
   return [...EVIDENCE.flatMap(([, list]) => list.map(([f, cap]) => ({ src: EV + f, cap }))), ...S.presentation.photos.map(p => ({ id: p.id, cap: p.caption || '' }))];
 }
 // Seva booking window (2 Dec 2026: first come, first served; frozen after 10 days). Big sevas can be shared in parts and paid in instalments.
-const SEVA_FREEZE = '2026-12-12';
+const SEVA_FREEZE = '2027-01-10';
+// booking amount needed to reserve: 10% of the share (rounded up to ₹1,000), at least ₹5,000
+const minBooking = share => Math.min(share, Math.max(5000, Math.ceil(share * 0.1 / 1000) * 1000));
 const SEVA_PARTS = [100000, 200000, 300000, 400000];
 const sevaOpen = () => today() <= SEVA_FREEZE;
 const sevaDaysLeft = () => Math.max(0, diffDays(today(), SEVA_FREEZE));
@@ -773,20 +775,19 @@ function sevaChoiceForm(id, presetHow) {
   resetPending([]);
   openModal(`<form class="form donate-form" data-form="sevaBook2" data-nofocus><input type="hidden" name="seva" value="${esc(x.id)}">
     <h3>🙏 ${esc(x.name)}</h3>
-    <p class="hint" style="margin-top:0">${v.booked ? `${lakh(v.booked)} of ${lakh(v.total)} already reserved · ` : ''}<b>${lakh(v.open)} open</b> · first come, first served until ${fmtD(SEVA_FREEZE)}. Once you reserve, nobody else can book your share.</p>
+    <p class="hint" style="margin-top:0">${v.booked ? `${lakh(v.booked)} of ${lakh(v.total)} already reserved · ` : ''}<b>${lakh(v.open)} open</b> · first come, first served until ${fmtD(SEVA_FREEZE)}. Pay a booking amount (10%, at least ₹5,000) to reserve; nobody else can then book your share.</p>
     <div class="step-h"><span>1</span> Your share</div>
     <div class="seg sv-share">${opts.map(([a, l], i) => `<label><input type="radio" name="share" value="${a}" ${i === 0 ? 'checked' : ''}> ${l}</label>`).join('')}</div>
     <div class="step-h"><span>2</span> How would you like to pay?</div>
-    <div class="seg">${[['full', 'Pay my full share now'], ['part', 'Pay a part now, rest later'], ['later', 'Reserve now, pay later']].map(([k, l]) => `<label><input type="radio" name="how" value="${k}" ${k === (presetHow || 'part') ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+    <div class="seg">${[['full', 'Pay my full share now'], ['part', 'Pay a booking amount now, rest in instalments']].map(([k, l]) => `<label><input type="radio" name="how" value="${k}" ${k === (presetHow === 'full' ? 'full' : 'part') ? 'checked' : ''}> ${l}</label>`).join('')}</div>
     <div class="grid2 sv-pay">
-      <label data-sv="now">Paying now (₹)<input name="paidNow" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 25000"><span class="chips sv-quick" style="margin-top:6px"></span></label>
+      <label data-sv="now">Booking amount now (₹)<span class="small muted sv-min"></span><input name="paidNow" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 25000"><span class="chips sv-quick" style="margin-top:6px"></span></label>
       <label data-sv="next">Next payment on<input name="next" type="date" min="${today()}" max="2027-01-10" value="${addDays(today(), 14)}"></label>
     </div>
     <p class="small sv-plan" id="sv-plan"></p>
     <div class="paybox" data-sv="paybox">
-      <div class="small muted" data-sv="laterhint" hidden>You can pay any time before your date with this QR or UPI ID, and send the screenshot to Mr. Ram.</div>
-      <a id="sv-pay" class="btn primary big mobile-only" href="#" data-act="svPayNow">📱 Pay now</a>
-      <p class="small muted mobile-only" style="margin:0">Opens GPay, PhonePe, Paytm or your bank app with the amount filled in. Pay, then come back here and attach the screenshot.</p>
+      <div class="small muted" data-sv="laterhint" hidden></div>
+      ${payApps('sv')}
       <div class="pay-qr-wrap"><div id="sv-qr" aria-label="UPI QR code"></div><div><div class="small" id="sv-qr-cap">Scan to pay</div><div class="upi-id small"><b>${esc(st.upi)}</b> <button type="button" class="btn sm" data-act="copyUpi">Copy UPI ID</button></div></div></div>
       ${dropzone('Attach the payment screenshot')}
       <details class="small"><summary>Paid in cash or add UTR no.?</summary>${radios('mode', ['UPI', 'Cash to Mr. Ram'], 'UPI')}<input name="ref" inputmode="numeric" placeholder="UPI / UTR no. (optional)" aria-label="UPI or UTR number"></details>
@@ -806,10 +807,12 @@ function sevaChoiceForm(id, presetHow) {
 function updateSevaForm() {
   const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return;
   const share = +f.share.value || 0, how = f.how.value;
-  if (how === 'full') f.paidNow.value = share; else if (how === 'later') f.paidNow.value = '';
-  else if (!(+f.paidNow.value > 0) || +f.paidNow.value >= share) f.paidNow.value = Math.round(share / 2);
+  const minB = minBooking(share);
+  if (how === 'full') f.paidNow.value = share;
+  else if (!(+f.paidNow.value > 0) || +f.paidNow.value >= share || +f.paidNow.value < minB) f.paidNow.value = minB;
+  f.paidNow.min = minB; const mh = f.querySelector('.sv-min'); if (mh) mh.textContent = `Booking amount: at least ${inr(minB)} to reserve`;
   const qk = f.querySelector('.sv-quick');
-  if (qk) qk.innerHTML = [0.25, 0.5, 0.75].map(k => Math.round(share * k)).map(a => `<button type="button" class="chip ${+f.paidNow.value === a ? 'on' : ''}" data-act="svQuick" data-v="${a}">${inr(a)}</button>`).join('');
+  if (qk) qk.innerHTML = [...new Set([minB, Math.round(share * 0.25), Math.round(share * 0.5)])].filter(a => a >= minB && a < share).map(a => `<button type="button" class="chip ${+f.paidNow.value === a ? 'on' : ''}" data-act="svQuick" data-v="${a}">${inr(a)}</button>`).join('');
   const now = Math.min(share, Math.round(+f.paidNow.value || 0)), bal = share - now;
   f.querySelector('[data-sv=now]').hidden = how !== 'part';
   f.querySelector('[data-sv=next]').hidden = !(bal > 0);
@@ -817,7 +820,7 @@ function updateSevaForm() {
   f.querySelector('[data-sv=laterhint]').hidden = now > 0;
   $('#sv-plan').innerHTML = share ? `Your plan: <b>${inr(share)}</b> reserved${now ? ` · <b>${inr(now)}</b> now` : ''}${bal ? ` · <b>${inr(bal)}</b> by ${fmtD(f.next.value || addDays(today(), 14))}` : ' · paid in full 🙏'}` : '';
   const x = findSeva(f.seva.value), link = payLink(now, `Seva ${x ? x.name.slice(0, 30) : ''}`);
-  const a = $('#sv-pay'); if (a) { a.href = link; a.textContent = now ? `📱 Pay ${inr(now)} now` : '📱 Pay now'; }
+  const a = $('#sv-pay-amt'); if (a) a.textContent = now ? `Pay ${inr(now)} with` : 'Pay with';
   const q = $('#sv-qr'); if (q && q.dataset.link !== link) { q.dataset.link = link; loadQrLib().then(QR => { if (q.dataset.link !== link) return; q.innerHTML = ''; new QR(q, { text: link, width: 150, height: 150, correctLevel: QR.CorrectLevel.M }); $('#sv-qr-cap').textContent = `Scan to pay ${inr(now)}`; }).catch(() => { q.innerHTML = '<img src="assets/upi-qr.png" width="150" height="150" alt="UPI QR">'; }); }
 }
 function sevaBookedScreen(r, x) {
@@ -911,7 +914,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'donateAmt', 'copySevaLink', 'sevaPick', 'toggleQr', 'printReceipt', 'askReceipt']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'payApp', 'donateAmt', 'copySevaLink', 'sevaPick', 'toggleQr', 'printReceipt', 'askReceipt']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -1387,7 +1390,24 @@ function donateCard() {
 const DRAFT_KEY = 'templeFundDrive.donateDraft';
 const draftGet = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'); } catch { return {}; } };
 const draftSet = d => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch {} };
+const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// simple person-to-account UPI request (no static merchant code/ref), which the UPI apps accept from a web link
+function appLink(app, amount, note) {
+  const st = S.settings, q = `pa=${String(st.upi).toLowerCase().replace(/[^a-z0-9.@_-]/g, '')}&pn=${encodeURIComponent('WHAOWACULTURAL FUND ASSOCIATION')}${amount > 0 ? `&am=${(+amount).toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent((note || 'Temple seva').slice(0, 50))}`;
+  return { gpay: IOS ? `gpay://upi/pay?${q}` : `tez://upi/pay?${q}`, phonepe: `phonepe://pay?${q}`, paytm: `paytmmp://pay?${q}`, upi: `upi://pay?${q}` }[app];
+}
+function payApps(ctx) {
+  return `<div class="pay-apps mobile-only"><div class="small" style="font-weight:600;margin-bottom:6px" id="${ctx}-pay-amt">Pay with</div>
+    <div class="pay-app-grid">
+      <button type="button" class="btn app" data-act="payApp" data-app="gpay" data-ctx="${ctx}">GPay</button>
+      <button type="button" class="btn app" data-act="payApp" data-app="phonepe" data-ctx="${ctx}">PhonePe</button>
+      <button type="button" class="btn app" data-act="payApp" data-app="paytm" data-ctx="${ctx}">Paytm</button>
+      ${IOS ? '' : `<button type="button" class="btn app" data-act="payApp" data-app="upi" data-ctx="${ctx}">Other UPI app</button>`}
+    </div>
+    <p class="small muted" style="margin:6px 0 0">Opens the app with the amount filled in. Pay, then come back here and attach the screenshot.<br>App not opening? <button type="button" class="link small" data-act="copyUpi">Copy UPI ID</button> and pay to it in any UPI app, or <a href="assets/upi-qr.png" download="Temple-UPI-QR.png">save the QR</a> and scan it from your gallery.</p></div>`;
+}
 function payLink(amount, note) {
+  return appLink('upi', amount, note);
   const st = S.settings, base = st.upiQr || `upi://pay?pa=${encodeURIComponent(st.upi)}&cu=INR`;
   const u = base.replace(/([?&])(am|tn|pn)=[^&]*/g, '$1').replace(/&&+/g, '&').replace(/\?&/, '?').replace(/&$/, '');
   return `${u}&pn=${encodeURIComponent('WHAOWACULTURAL FUND ASSOCIATION')}${amount > 0 ? `&am=${(+amount).toFixed(2)}` : ''}&tn=${encodeURIComponent((note || 'Temple seva').slice(0, 50))}`;
@@ -1401,7 +1421,7 @@ function updatePayBox() {
   const f = $('#modal-body form[data-form=selfDonate]'); if (!f) return;
   const amt = Math.round(+f.amount.value || 0), who = [f.tower.value.replace('Tower ', ''), f.flat.value].filter(Boolean).join('-');
   const link = payLink(amt, `Temple seva${who ? ' ' + who : ''}`);
-  const a = $('#pay-now'); if (a) { a.href = link; a.innerHTML = amt > 0 ? `📱 Pay ${inr(amt)} now` : '📱 Pay now with UPI'; a.classList.toggle('disabled', !(amt > 0)); }
+  const a = $('#donate-pay-amt'); if (a) a.textContent = amt > 0 ? `Pay ${inr(amt)} with` : 'Choose the amount, then pay with';
   const q = $('#pay-qr'); if (!q || q.dataset.link === link) return;
   q.dataset.link = link;
   loadQrLib().then(QR => { if (q.dataset.link !== link) return; q.innerHTML = ''; new QR(q, { text: link, width: 168, height: 168, correctLevel: QR.CorrectLevel.M }); const c = $('#pay-qr-cap'); if (c) c.textContent = amt > 0 ? `Scan to pay ${inr(amt)}` : 'Scan to pay'; })
@@ -1425,8 +1445,7 @@ function selfDonateForm(opts = {}) {
 
     <div class="step-h"><span>2</span> Pay now</div>
     <div class="paybox">
-      <a id="pay-now" class="btn primary big mobile-only" href="#" data-act="payNow">📱 Pay now with UPI</a>
-      <p class="small muted mobile-only" style="margin:6px 0 0">Opens GPay, PhonePe, Paytm or your bank app with the amount filled in. Pay, then come back here.</p>
+      ${payApps('donate')}
       <div class="pay-qr-wrap"><div id="pay-qr" aria-label="UPI QR code"></div><div><div class="small" id="pay-qr-cap">Scan to pay</div>
         <div class="upi-id small"><b>${esc(st.upi)}</b> <button type="button" class="btn sm" data-act="copyUpi">Copy UPI ID</button></div>
         <div class="small muted">Payee: WHAOWACULTURAL FUND ASSOCIATION (HDFC Bank)</div></div></div>
@@ -2369,22 +2388,22 @@ const FORMS = {
   svPay(fd) { svUpdate({ id: fd.id, op: 'pay', amount: Math.round(+fd.amount), date: fd.date, mode: fd.mode, ref: fd.ref, next: fd.next }, 'Payment recorded 🙏 total updated'); },
   async sevaBook2(fd) {
     const x = findSeva(fd.seva), share = Math.round(+fd.share || 0), how = fd.how;
-    const paidNow = how === 'later' ? 0 : how === 'full' ? share : Math.round(+fd.paidNow || 0);
+    const paidNow = how === 'full' ? share : Math.round(+fd.paidNow || 0);
     const phone = String(fd.phone).replace(/\D/g, '').slice(-10);
-    if (how === 'part' && !(paidNow > 0 && paidNow < share)) return toast(`Enter how much you are paying now (less than ${inr(share)})`);
+    if (how === 'part' && !(paidNow >= minBooking(share) && paidNow <= share)) return toast(`A booking amount of at least ${inr(minBooking(share))} is needed to reserve`);
     if (!/^[6-9]\d{9}$/.test(phone)) return toast(SUBMIT_ERR.phone);
     if (paidNow < share && !fd.next) return toast('Choose the date of your next payment');
     const cash = /cash/i.test(fd.mode || '');
     if (paidNow > 0 && !cash && !pending.files.length) return toast('Please attach the payment screenshot 📎');
     const btn = $('#modal-body button.primary'); if (btn) { btn.disabled = true; btn.textContent = 'Reserving your seva…'; }
-    const rec = { id: uid(), sevaId: x.id, share, paidNow, next: paidNow < share ? fd.next : '', plan: how === 'later' ? 'Pay later' : how === 'full' ? 'Paid in full' : 'Instalments',
+    const rec = { id: uid(), sevaId: x.id, share, paidNow, next: paidNow < share ? fd.next : '', plan: how === 'full' ? 'Paid in full' : 'Booking + instalments',
       name: fd.name.trim(), tower: fd.tower, flat: fd.flat.trim(), phone, gupt: !!fd.gupt, mode: cash ? 'Cash' : 'UPI', ref: (fd.ref || '').trim() };
     try {
       const files = await Promise.all(pending.files.slice(0, 2).map(async f => { const b = await shrinkImage(f); return { type: b.type || f.type || 'image/jpeg', data: await toB64(b) }; }));
       await api({ action: 'sevaBook', rec, files, website: fd.website || '' });
     } catch (e) {
       if (btn) { btn.disabled = false; btn.textContent = '🔒 Reserve my seva'; }
-      const m = { taken: 'Sorry, someone has just reserved this share. Please choose from what is still open.', already: 'You have already reserved this seva 🙏 Mr. Ram will be in touch.', closed: 'Seva booking has closed.',
+      const m = { taken: 'Sorry, someone has just reserved this share. Please choose from what is still open.', already: 'You have already reserved this seva 🙏 Mr. Ram will be in touch.', closed: 'Seva booking has closed.', booking: `A booking amount of at least ${inr(minBooking(share))} is needed to reserve this seva.`,
         share: 'Please choose one of the shares shown.', next: 'Choose the date of your next payment.', ...SUBMIT_ERR }[e.message];
       if (e.message === 'taken') { loadSevaStatus(); closeModal(); }
       return toast(m || 'Could not reserve right now. Please try again, or WhatsApp Mr. Ram.');
@@ -2796,6 +2815,14 @@ const ACTIONS = {
   delVideo: () => { if (!confirm('Remove the uploaded video?')) return; delFiles([S.presentation.videoFileId]); S.presentation.videoFileId = null; save(); render(); },
 
   setAmt: ds => { const i = $('#modal-body [name=amount]'); if (!i) return; i.value = ds.v; document.querySelectorAll('#modal-body .chip[data-v]').forEach(c => c.classList.toggle('on', c.dataset.v === ds.v)); updatePayBox(); saveDraft(); },
+  payApp: ds => {
+    let amt, note;
+    if (ds.ctx === 'sv') { const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return; const share = +f.share.value || 0; amt = f.how.value === 'full' ? share : Math.min(share, Math.round(+f.paidNow.value || 0)); const x = findSeva(f.seva.value); note = `Seva ${x ? x.name.slice(0, 30) : ''}`; }
+    else { const f = $('#modal-body form[data-form=selfDonate]'); if (!f) return; amt = Math.round(+f.amount.value || 0); if (!(amt > 0)) { f.amount.focus(); return toast('Choose or type the amount first'); }
+      const who = [f.tower.value.replace('Tower ', ''), f.flat.value].filter(Boolean).join('-'); note = `Temple seva${who ? ' ' + who : ''}`; }
+    saveDraft({ payAt: Date.now() });
+    location.href = appLink(ds.app, amt, note);
+  },
   payNow: (ds, b) => {
     const f = $('#modal-body form[data-form=selfDonate]'), amt = Math.round(+f.amount.value || 0);
     if (!(amt > 0)) { f.amount.focus(); return toast('Choose or type the amount first'); }
