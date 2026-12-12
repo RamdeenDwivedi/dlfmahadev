@@ -191,7 +191,7 @@ function defaults() {
 }
 // Real figures from the fundraising deck / all-in-one brief: ₹10.50 L achieved incl. the first 3 days (₹42,306).
 const REAL_SETTINGS = {
-  society: 'DLF Woodland Heights', temple: 'Narmadeshwar Mahadev Temple', target: 3000000, opening: 1050000 - 42306,
+  society: 'DLF Woodland Heights', temple: 'Narmadeshwar Mahadev Temple', target: 2135000, opening: 1050000 - 42306,
   deadline: '2027-01-15', minDonation: 5101, homes: 984, foundationPct: 100, builtPct: 28, towers: LETTER_TOWERS,
   upi: 'Vyapar.169022715523@hdfcbank', upiQr: 'upi://pay?pa=Vyapar.169022715523@hdfcbank&pn=Default&mc=8999&tr=STQU169022715523&cu=INR',
   auditName: 'Mr. Ram', auditPhone: '9008225906', address: 'Temple site beside Towers L–T, DLF Woodland Heights, Bommasandra–Jigani Link Rd, Bengaluru',
@@ -264,7 +264,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 22;
+const SEED_VERSION = 23;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -292,6 +292,7 @@ function migrateSeeds(s) {
   const havP = new Set((s.pledges || []).map(p => p.id));
   SEED_PLEDGES.filter(p => !havP.has(p.id)).forEach(p => (s.pledges ||= []).push({ ...p }));
   if ((s.meta?.version || 1) < 11) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE };
+  if ((s.meta?.version || 1) < 23 && s.settings) s.settings.target = 2135000;   // 12 Dec: ₹11.34 L received + ₹10 L still needed
   if ((s.meta?.version || 1) < 22) {   // ₹10 lakh sponsorship catalog
     const old = s.sevas || [];
     s.sevas = DEFAULT_SEVAS.map(d => { const o = old.find(x => x.id === d.id); return { ...d, bookings: o ? o.bookings || [] : [] }; });
@@ -668,6 +669,13 @@ function evidenceItems() {
 let SEVA_FREEZE = '2027-01-15';
 const RULES = { pct: 10, min: 5000 };
 function applyRules(j) { if (!j || j.bookingPct == null) return;   /* older sheet code sends only the old fixed date */ if (/^\d{4}-\d{2}-\d{2}$/.test(j.freeze || '')) SEVA_FREEZE = j.freeze; if (+j.bookingPct > 0) RULES.pct = +j.bookingPct; if (j.bookingMin != null && +j.bookingMin >= 0) RULES.min = +j.bookingMin; }
+// the live seva list comes from the Google Sheet (admin › Settings › Seva list)
+function applyCatalog(j) {
+  if (!j || !Array.isArray(j.catalog) || !j.catalog.length || typeof S === 'undefined') return;
+  const old = S.sevas || [];
+  S.sevas = j.catalog.filter(c => !/^idol/.test(c.id)).map(c => { const o = old.find(x => x.id === c.id); return { id: c.id, name: c.name, amount: +c.amount, slots: 1, ...(c.group === 'event' ? { group: 'event' } : {}), bookings: o ? o.bookings || [] : [] }; });
+  j.catalog.filter(c => /^idol/.test(c.id)).forEach(c => { const i = (S.idols || []).find(x => x.id === c.id); if (i) i.amount = +c.amount; });
+}
 // booking amount needed to reserve: a % of the share (rounded up to ₹1,000), at least the minimum
 const minBooking = share => Math.min(share, Math.max(RULES.min, Math.ceil(share * RULES.pct / 100 / 1000) * 1000));
 const bookingRule = () => `${RULES.pct}%${RULES.min ? `, at least ${inr(RULES.min)}` : ''}`;
@@ -677,9 +685,9 @@ const sevaDaysLeft = () => Math.max(0, diffDays(today(), SEVA_FREEZE));
 const SV = { status: (() => { try { return JSON.parse(localStorage.getItem('templeFundDrive.sevas') || 'null'); } catch { return null; } })(), list: null, err: '', busy: false };
 function loadSevaStatus() {
   if (!ONLINE_URL) return;
-  api({ action: 'sevaStatus' }).then(j => { SV.status = j; applyRules(j); try { localStorage.setItem('templeFundDrive.sevas', JSON.stringify(j)); } catch {} if ((tab === 'seva' || tab === 'dashboard') && !document.querySelector('dialog[open]')) render(); }).catch(() => {});
+  api({ action: 'sevaStatus' }).then(j => { SV.status = j; applyRules(j); applyCatalog(j); try { localStorage.setItem('templeFundDrive.sevas', JSON.stringify(j)); } catch {} if ((tab === 'seva' || tab === 'dashboard') && !document.querySelector('dialog[open]')) render(); }).catch(() => {});
 }
-applyRules(SV.status);
+applyRules(SV.status); applyCatalog(SV.status);
 const sheetSeva = id => SV.status && SV.status.sevas && SV.status.sevas[id];
 // Kartik Ji / Mata Parvati murtis are booked like sevas
 const idolSeva = x => ({ id: x.id, name: x.name + ' murti', amount: x.amount, slots: 1, bookings: [], idol: true });
@@ -2210,6 +2218,20 @@ RENDER.script = () => {
 };
 
 /* ---------- Settings ---------- */
+function catalogCard() {
+  if (!ONLINE_URL) return '';
+  const cat = (SV.status && SV.status.catalog) || [...(S.sevas || []).map(x => ({ id: x.id, name: x.name, amount: x.amount * x.slots, group: x.group || '' })), ...(S.idols || []).filter(x => !x.sponsor).map(x => ({ id: x.id, name: x.name + ' murti', amount: x.amount, group: '' }))];
+  const row = c => `<tr data-row="${esc(c.id)}"><td><input name="cname" value="${esc(c.name)}" aria-label="Seva name" required></td>
+    <td><input name="camount" type="number" min="1000" step="1000" value="${+c.amount}" aria-label="Amount" required list="lvls"></td>
+    <td><select name="cgroup" aria-label="Section"><option value="">Temple</option><option value="event" ${c.group === 'event' ? 'selected' : ''}>Mahotsav</option></select></td>
+    <td>${/^idol/.test(c.id) ? '<span class="muted small">murti</span>' : '<button type="button" class="btn sm ghost" data-act="catRm">Remove</button>'}</td></tr>`;
+  return `<form class="card form" data-form="catalog">
+    <h2>Seva list <span class="muted small">· saved in the Google Sheet, shown on every phone</span></h2>
+    <datalist id="lvls">${SPONSOR_LEVELS.map(a => `<option value="${a}">`).join('')}</datalist>
+    <div class="table-wrap"><table class="rtable"><thead><tr><th>Seva</th><th>Amount (₹)</th><th>Section</th><th></th></tr></thead><tbody id="cat-rows">${cat.map(row).join('')}</tbody></table></div>
+    <p class="hint">Total: <b id="cat-total">${inr(sum(cat.map(c => +c.amount)))}</b> · a seva that families have already reserved cannot be removed or made smaller than what is reserved.</p>
+    <div class="actions"><button type="button" class="btn" data-act="catAdd">+ Add seva</button><button class="btn primary">Save seva list</button></div></form>`;
+}
 function rulesCard() {
   if (!ONLINE_URL) return '';
   return `<form class="card form" data-form="rules">
@@ -2225,7 +2247,7 @@ function rulesCard() {
 RENDER.settings = () => {
   const st = S.settings;
   const f = (name, label, type = 'text', extra = '') => `<label>${label}<input type="${type}" name="${name}" value="${esc(st[name])}" ${extra}></label>`;
-  return `${rulesCard()}
+  return `${rulesCard()}${catalogCard()}
   <form class="card form" data-form="settings">
     <h2>Drive settings</h2>
     <div class="grid2">
@@ -2647,6 +2669,12 @@ const FORMS = {
     S.settings[key] = fd.text.trim() === def.trim() ? '' : fd.text;
     save(); closeModal(); render(); toast('Script saved');
   },
+  async catalog() {
+    const rows = [...document.querySelectorAll('#cat-rows tr')].map(tr => ({ id: tr.dataset.row, name: tr.querySelector('[name=cname]').value.trim(), amount: Math.round(+tr.querySelector('[name=camount]').value || 0), group: tr.querySelector('[name=cgroup]').value }));
+    if (rows.some(r => !r.name || r.amount < 1000)) return toast('Every seva needs a name and an amount');
+    try { await api({ action: 'catalog', key: adminPw(), catalog: rows }); toast('Seva list saved ✓ all phones now show it'); loadSevaStatus(); }
+    catch (e) { toast(e.message === 'unknown action' ? 'The Google Sheet code needs one update first (paste the new Code.gs once).' : /booked/.test(e.message) ? 'A family has already reserved one of these sevas, so it cannot be removed or reduced.' : 'Could not save: ' + e.message); }
+  },
   async rules(fd) {
     try { const j = await api({ action: 'rules', key: adminPw(), rules: { freeze: fd.freeze, pct: +fd.pct, min: +fd.min } });
       applyRules({ freeze: j.rules.freeze, bookingPct: j.rules.pct, bookingMin: j.rules.min }); toast('Online rules saved ✓ all phones now use them'); loadSevaStatus(); render(); }
@@ -2866,6 +2894,9 @@ const ACTIONS = {
     saveDraft({ payAt: Date.now() });
     location.href = appLink(ds.app, amt, note);
   },
+  catAdd: () => { const tb = $('#cat-rows'); if (!tb) return; const id = 's' + Date.now().toString(36).slice(-6);
+    tb.insertAdjacentHTML('beforeend', `<tr data-row="${id}"><td><input name="cname" placeholder="New seva" aria-label="Seva name" required></td><td><input name="camount" type="number" min="1000" step="1000" value="51000" list="lvls" aria-label="Amount" required></td><td><select name="cgroup" aria-label="Section"><option value="">Temple</option><option value="event">Mahotsav</option></select></td><td><button type="button" class="btn sm ghost" data-act="catRm">Remove</button></td></tr>`); tb.lastElementChild.querySelector('input').focus(); },
+  catRm: (ds, b) => b.closest('tr').remove(),
   payNow: (ds, b) => {
     const f = $('#modal-body form[data-form=selfDonate]'), amt = Math.round(+f.amount.value || 0);
     if (!(amt > 0)) { f.amount.focus(); return toast('Choose or type the amount first'); }
