@@ -1430,7 +1430,7 @@ function appLink(app, amount, note) {
   return { gpay: IOS ? `gpay://upi/pay?${q}` : `tez://upi/pay?${q}`, phonepe: `phonepe://pay?${q}`, paytm: `paytmmp://pay?${q}`, upi: `upi://pay?${q}` }[app];
 }
 function payApps(ctx) {
-  return `<div class="pay-apps mobile-only"><div class="small" style="font-weight:600;margin-bottom:6px" id="${ctx}-pay-amt">Pay with</div>
+  return `<div class="pay-apps"><div class="small" style="font-weight:600;margin-bottom:6px" id="${ctx}-pay-amt">Pay with</div>
     <div class="pay-app-grid">
       <button type="button" class="btn app" data-act="payApp" data-app="gpay" data-ctx="${ctx}">GPay</button>
       <button type="button" class="btn app" data-act="payApp" data-app="phonepe" data-ctx="${ctx}">PhonePe</button>
@@ -2892,7 +2892,9 @@ const ACTIONS = {
     else { const f = $('#modal-body form[data-form=selfDonate]'); if (!f) return; amt = Math.round(+f.amount.value || 0); if (!(amt > 0)) { f.amount.focus(); return toast('Choose or type the amount first'); }
       const who = [f.tower.value.replace('Tower ', ''), f.flat.value].filter(Boolean).join('-'); note = `Temple seva${who ? ' ' + who : ''}`; }
     saveDraft({ payAt: Date.now() });
+    const phone = IOS || /Android|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
     location.href = appLink(ds.app, amt, note);
+    if (!phone) toast('On a computer, scan the QR code with your phone to pay 🙏');
   },
   catAdd: () => { const tb = $('#cat-rows'); if (!tb) return; const id = 's' + Date.now().toString(36).slice(-6);
     tb.insertAdjacentHTML('beforeend', `<tr data-row="${id}"><td><input name="cname" placeholder="New seva" aria-label="Seva name" required></td><td><input name="camount" type="number" min="1000" step="1000" value="51000" list="lvls" aria-label="Amount" required></td><td><select name="cgroup" aria-label="Section"><option value="">Temple</option><option value="event">Mahotsav</option></select></td><td><button type="button" class="btn sm ghost" data-act="catRm">Remove</button></td></tr>`); tb.lastElementChild.querySelector('input').focus(); },
