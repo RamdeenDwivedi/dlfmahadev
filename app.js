@@ -133,8 +133,8 @@ const EVENT_SEVAS = [
 ].map(([id, name]) => ({ id, name, amount: 100000, slots: 1, group: 'event', bookings: [] }));
 DEFAULT_SEVAS.push(...EVENT_SEVAS);
 const DEFAULT_IDOLS = [
-  ['Narmadeshwar Shivling', 'Shri Murali ji', 0, ''], ['Ganesh Ji', 'Shri Deepak ji', 0, ''], ['Hanuman Ji', 'Gupt Daan 🙏', 0, 'Red stone murti'],
-  ['Nandi Ji', 'Gupt Daan 🙏', 100000, 'Black stone murti & Pratishtha · committed, due by 10 Jan'], ['Kartik Ji', '', 50000, 'Marble murti'], ['Mata Parvati', '', 50000, 'Marble murti'],
+  ['Narmadeshwar Shivling', 'Shri Murali ji', 0, ''], ['Ganesh Ji', 'Shri Deepak ji', 0, ''], ['Hanuman Ji', 'Gupt Daan 🙏', 0, 'Red stone murti · ₹21,000 received · still open for donations'],
+  ['Nandi Ji', 'Gupt Daan 🙏', 100000, 'Black stone murti & Pratishtha · ₹21,000 booking received · balance by 10 Jan'], ['Kartik Ji', '', 50000, 'Marble murti'], ['Mata Parvati', '', 50000, 'Marble murti'],
 ].map(([name, sponsor, amount, note], i) => ({ id: 'idol' + i, name, sponsor, amount, note }));
 const FILMS = {
   short: { label: '1-minute film', en: 'film-1min-en.mp4', hi: 'film-1min-hi.mp4', poster: 'poster-1min.jpg',
@@ -265,7 +265,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 20;
+const SEED_VERSION = 21;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   // v9: drive Day 1–3 were 22–24 Nov; the separate 24 Nov ₹1,100 is already inside Day 3.
@@ -293,6 +293,7 @@ function migrateSeeds(s) {
   const havP = new Set((s.pledges || []).map(p => p.id));
   SEED_PLEDGES.filter(p => !havP.has(p.id)).forEach(p => (s.pledges ||= []).push({ ...p }));
   if ((s.meta?.version || 1) < 11) s.coverage = { ...(s.coverage || {}), ...VISITED_DONE };
+  if ((s.meta?.version || 1) < 21) (s.idols || []).forEach(x => { const d = DEFAULT_IDOLS.find(y => y.name === x.name); if (d && (x.name === 'Hanuman Ji' || x.name === 'Nandi Ji')) x.note = d.note; });
   if ((s.meta?.version || 1) < 20 && s.settings && (s.settings.deadline || '') < '2027-01-15') s.settings.deadline = '2027-01-15';   // drive extended to 15 Jan 2027
   s.meta = { version: SEED_VERSION };
   return s;
@@ -659,17 +660,22 @@ function evidenceItems() {
   return [...EVIDENCE.flatMap(([, list]) => list.map(([f, cap]) => ({ src: EV + f, cap }))), ...S.presentation.photos.map(p => ({ id: p.id, cap: p.caption || '' }))];
 }
 // Seva booking window (2 Dec 2026: first come, first served; frozen after 10 days). Big sevas can be shared in parts and paid in instalments.
-const SEVA_FREEZE = '2027-01-15';
-// booking amount needed to reserve: 10% of the share (rounded up to ₹1,000), at least ₹5,000
-const minBooking = share => Math.min(share, Math.max(5000, Math.ceil(share * 0.1 / 1000) * 1000));
+// booking rules come from the Google Sheet (admin › Settings › Online rules); these are the defaults
+let SEVA_FREEZE = '2027-01-15';
+const RULES = { pct: 10, min: 5000 };
+function applyRules(j) { if (!j || j.bookingPct == null) return;   /* older sheet code sends only the old fixed date */ if (/^\d{4}-\d{2}-\d{2}$/.test(j.freeze || '')) SEVA_FREEZE = j.freeze; if (+j.bookingPct > 0) RULES.pct = +j.bookingPct; if (j.bookingMin != null && +j.bookingMin >= 0) RULES.min = +j.bookingMin; }
+// booking amount needed to reserve: a % of the share (rounded up to ₹1,000), at least the minimum
+const minBooking = share => Math.min(share, Math.max(RULES.min, Math.ceil(share * RULES.pct / 100 / 1000) * 1000));
+const bookingRule = () => `${RULES.pct}%${RULES.min ? `, at least ${inr(RULES.min)}` : ''}`;
 const SEVA_PARTS = [100000, 200000, 300000, 400000];
 const sevaOpen = () => today() <= SEVA_FREEZE;
 const sevaDaysLeft = () => Math.max(0, diffDays(today(), SEVA_FREEZE));
 const SV = { status: (() => { try { return JSON.parse(localStorage.getItem('templeFundDrive.sevas') || 'null'); } catch { return null; } })(), list: null, err: '', busy: false };
 function loadSevaStatus() {
   if (!ONLINE_URL) return;
-  api({ action: 'sevaStatus' }).then(j => { SV.status = j; try { localStorage.setItem('templeFundDrive.sevas', JSON.stringify(j)); } catch {} if ((tab === 'seva' || tab === 'dashboard') && !document.querySelector('dialog[open]')) render(); }).catch(() => {});
+  api({ action: 'sevaStatus' }).then(j => { SV.status = j; applyRules(j); try { localStorage.setItem('templeFundDrive.sevas', JSON.stringify(j)); } catch {} if ((tab === 'seva' || tab === 'dashboard') && !document.querySelector('dialog[open]')) render(); }).catch(() => {});
 }
+applyRules(SV.status);
 const sheetSeva = id => SV.status && SV.status.sevas && SV.status.sevas[id];
 // Kartik Ji / Mata Parvati murtis are booked like sevas
 const idolSeva = x => ({ id: x.id, name: x.name + ' murti', amount: x.amount, slots: 1, bookings: [], idol: true });
@@ -776,7 +782,7 @@ function sevaChoiceForm(id, presetHow) {
   resetPending([]);
   openModal(`<form class="form donate-form" data-form="sevaBook2" data-nofocus><input type="hidden" name="seva" value="${esc(x.id)}">
     <h3>🙏 ${esc(x.name)}</h3>
-    <p class="hint" style="margin-top:0">${v.booked ? `${lakh(v.booked)} of ${lakh(v.total)} already reserved · ` : ''}<b>${lakh(v.open)} open</b> · first come, first served until ${fmtD(SEVA_FREEZE)}. Pay a booking amount (10%, at least ₹5,000) to reserve; nobody else can then book your share.</p>
+    <p class="hint" style="margin-top:0">${v.booked ? `${lakh(v.booked)} of ${lakh(v.total)} already reserved · ` : ''}<b>${lakh(v.open)} open</b> · first come, first served until ${fmtD(SEVA_FREEZE)}. Pay a booking amount (${bookingRule()}) to reserve; nobody else can then book your share.</p>
     <div class="step-h"><span>1</span> Your share</div>
     <div class="seg sv-share">${opts.map(([a, l], i) => `<label><input type="radio" name="share" value="${a}" ${i === 0 ? 'checked' : ''}> ${l}</label>`).join('')}</div>
     <div class="step-h"><span>2</span> How would you like to pay?</div>
@@ -1900,7 +1906,7 @@ RENDER.seva = () => {
   </section>
   <div class="grid-2">
     <section class="card"><h2>Deity sevas & sponsors</h2><div class="rem-list">${(S.idols || []).map(x => `<div class="rem"><div><div class="who">${esc(x.name)}${x.amount ? ` · ${inr(x.amount)}` : ''}</div><div class="meta">${x.note ? esc(x.note) + ' · ' : ''}${x.sponsor ? `Sponsored by <b>${esc(x.sponsor)}</b>` : 'Open for sponsorship — contact the Temple Committee'}</div></div>
-      <div class="row-actions">${x.sponsor ? '<span class="badge good">Sponsored</span>' : (() => { const v = sevaVal(idolSeva(x)); return v.open && sevaOpen() ? `<button class="btn sm primary glow" data-act="chooseSeva" data-seva="${x.id}">🙏 Choose this seva</button>` : `<span class="badge good">🔒 Reserved</span>`; })()}<button class="btn sm" data-act="setIdol" data-id="${x.id}">${x.sponsor ? 'Edit' : 'Assign sponsor'}</button></div>${!x.sponsor ? `<div class="chips" style="width:100%">${sheetSeva(x.id) && sheetSeva(x.id).bookings.length ? sevaChips(idolSeva(x)) : ''}</div>` : ''}</div>`).join('')}</div></section>
+      <div class="row-actions">${x.sponsor && /open for donations/.test(x.note || '') ? `<button class="btn sm primary glow" data-act="selfDonate">🙏 Contribute to ${esc(x.name)}</button>` : x.sponsor ? '<span class="badge good">Sponsored</span>' : (() => { const v = sevaVal(idolSeva(x)); return v.open && sevaOpen() ? `<button class="btn sm primary glow" data-act="chooseSeva" data-seva="${x.id}">🙏 Choose this seva</button>` : `<span class="badge good">🔒 Reserved</span>`; })()}<button class="btn sm" data-act="setIdol" data-id="${x.id}">${x.sponsor ? 'Edit' : 'Assign sponsor'}</button></div>${!x.sponsor ? `<div class="chips" style="width:100%">${sheetSeva(x.id) && sheetSeva(x.id).bookings.length ? sevaChips(idolSeva(x)) : ''}</div>` : ''}</div>`).join('')}</div></section>
     <section class="card"><h2>Every offering is a seva</h2>
       <p style="margin-top:0"><b>Every amount is welcome</b> <span class="muted small">· tap an amount to pay and send your details</span></p>
       <div class="chips tier-pick">${[...SMALL_TIERS, ...TIERS].map(t => `<button type="button" class="chip" data-act="donateAmt" data-v="${t}">${inr(t)}${t === 100001 ? '+' : ''}</button>`).join('')}</div>
@@ -2184,10 +2190,22 @@ RENDER.script = () => {
 };
 
 /* ---------- Settings ---------- */
+function rulesCard() {
+  if (!ONLINE_URL) return '';
+  return `<form class="card form" data-form="rules">
+    <h2>Online rules <span class="muted small">· saved in the Google Sheet, apply on every phone</span></h2>
+    <div class="grid2">
+      <label>Seva booking closes on<input type="date" name="freeze" value="${esc(SEVA_FREEZE)}" required></label>
+      <label>Booking amount (% of the share)<input type="number" name="pct" min="1" max="100" step="1" value="${RULES.pct}" required></label>
+      <label>Minimum booking amount (₹)<input type="number" name="min" min="0" step="500" value="${RULES.min}" required></label>
+    </div>
+    <p class="hint">Example: a ₹1,00,000 seva needs ${inr(minBooking(100000))} to reserve. No code change or redeploy needed.</p>
+    <div class="actions"><button class="btn primary">Save online rules</button></div></form>`;
+}
 RENDER.settings = () => {
   const st = S.settings;
   const f = (name, label, type = 'text', extra = '') => `<label>${label}<input type="${type}" name="${name}" value="${esc(st[name])}" ${extra}></label>`;
-  return `
+  return `${rulesCard()}
   <form class="card form" data-form="settings">
     <h2>Drive settings</h2>
     <div class="grid2">
@@ -2608,6 +2626,11 @@ const FORMS = {
     const key = fd.lang === 'hi' ? 'scriptHi' : 'scriptEn', def = fd.lang === 'hi' ? DEFAULT_SCRIPT_HI : DEFAULT_SCRIPT_EN;
     S.settings[key] = fd.text.trim() === def.trim() ? '' : fd.text;
     save(); closeModal(); render(); toast('Script saved');
+  },
+  async rules(fd) {
+    try { const j = await api({ action: 'rules', key: adminPw(), rules: { freeze: fd.freeze, pct: +fd.pct, min: +fd.min } });
+      applyRules({ freeze: j.rules.freeze, bookingPct: j.rules.pct, bookingMin: j.rules.min }); toast('Online rules saved ✓ all phones now use them'); loadSevaStatus(); render(); }
+    catch (e) { toast(e.message === 'unknown action' ? 'The Google Sheet code needs one update first (paste the new Code.gs once).' : 'Could not save: ' + e.message); }
   },
   settings(fd) {
     const towers = fd.towers.split('\n').map(s => s.trim()).filter(Boolean);
