@@ -2090,10 +2090,11 @@ function worksSection() {
   const W = WK.data, wa = (ph, msg) => `https://api.whatsapp.com/send?phone=${ph.replace(/\D/g, '')}&text=${encodeURIComponent(msg)}`;
   const quote = v => `Namaste ${v.name.replace(/\s*\(.*\)/, '')} 🙏 This is from the Narmadeshwar Mahadev Temple committee, DLF Woodland Heights. Please share your quotation (hourly and per-day rates) for: crane service to unload and place the carved stone (arriving in the 2nd week of December), and civil / fabrication / painting works. Thank you.`;
   return `<section class="card">${head}
-    <div class="table-wrap"><table class="rtable"><thead><tr><th>Work</th><th>Assigned to</th><th>Status</th><th>Do by</th></tr></thead><tbody>
-      ${W.tasks.map(t => `<tr><td data-label="Work"><b>${esc(t.work)}</b><div class="small muted">${esc(t.note)}</div></td><td data-label="Assigned to"><span class="chip vol">🙋 ${esc(t.owner)}</span></td>
-        <td data-label="Status"><span class="badge warn">${esc(t.status)}</span></td><td data-label="Do by">${fmtD(t.due)}</td></tr>`).join('')}
-    </tbody></table></div>
+    <div class="task-list">${W.tasks.map(t => `<article class="task">
+      <div class="task-h"><b>${esc(t.work)}</b><span class="badge warn">${esc(t.status)}</span></div>
+      <p class="small muted">${esc(t.note)}</p>
+      <div class="task-meta"><span class="chip vol">🙋 ${esc(t.owner)}</span><span class="small">📅 Do by <b>${fmtD(t.due)}</b>${t.due && t.due < today() ? ' <span class="badge hot">overdue</span>' : ''}</span></div>
+    </article>`).join('')}</div>
     <h3 style="margin:14px 0 8px">Contractors to ask for quotations</h3>
     <div class="rem-list">${W.vendors.map(v => `<div class="rem"><div><div class="who">${esc(v.name)} · <span class="muted small">${esc(fmtPhone(v.phone))}</span></div><div class="meta">${esc(v.trade)} · for ${esc(v.for)}</div></div>
       <div class="row-actions"><a class="btn sm" href="tel:${esc(v.phone)}">📞 Call</a><a class="btn sm wa" href="${wa(v.phone, quote(v))}" target="_blank" rel="noopener">💬 Ask for quotation</a></div></div>`).join('')}</div>
