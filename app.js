@@ -624,7 +624,7 @@ function totals() {
   const collected = sum(S.donations.map(d => d.amount));
   const achieved = (+st.opening || 0) + collected;
   const remaining = Math.max(0, (+st.target || 0) - achieved);
-  const daysLeft = Math.max(0, diffDays(t, st.deadline) + 1);
+  const daysLeft = Math.max(0, diffDays(t, st.deadline));   // same count as the seva countdown
   const perDay = daysLeft ? remaining / daysLeft : remaining;
   const todays = dated().filter(d => d.date === t);
   const pend = S.pledges.filter(p => p.status === 'Pending');
@@ -707,11 +707,13 @@ function sevaVal(x) {
   const reserved = Math.min(total, Math.max(booked, SEVA_COMMIT[x.id] || 0)), open = total - reserved, parts = x.id === 'seva3' ? [125000, 250000, 375000].filter(v => v < open) : x.amount >= 200000 ? SEVA_PARTS.filter(v => v < x.amount && v <= open) : [];
   return { total, booked, open, pct: pctOf(booked, total), parts, due: reserved - booked };
 }
+// every seva the public list shows (temple sevas + murtis still open for sponsorship)
+const sevaAll = () => [...(S.sevas || []), ...(S.idols || []).filter(x => !x.sponsor && x.amount).map(idolSeva)];
 function sevaStats() {
-  const sv = S.sevas || [], V = sv.map(sevaVal);
+  const sv = sevaAll(), V = sv.map(sevaVal);
   const slots = sum(sv.map(x => x.slots)), booked = sum(sv.map(x => x.bookings.length));
-  const value = sum(V.map(v => v.total)), bookedValue = sum(V.map(v => v.booked));
-  return { slots, booked, value, bookedValue, full: V.filter(v => !v.open).length, items: sv.length };
+  const value = sum(V.map(v => v.total)), bookedValue = sum(V.map(v => v.booked)), due = sum(V.map(v => v.due || 0)), open = sum(V.map(v => v.open));
+  return { slots, booked, value, bookedValue, due, open, full: V.filter(v => !v.open).length, items: sv.length, openCount: V.filter(v => v.open).length };
 }
 function sevaBanner() {
   const st = S.settings, ph = String(st.auditPhone).replace(/\D/g, '').slice(-10);
@@ -1005,6 +1007,16 @@ function go(t) {
 
 /* ---------- Public one-page site: hero › pay › update › sevas › film › contributors ---------- */
 function publicPage(T, famN) {
+  return `
+  ${heroCard(T, famN)}
+  ${payCard()}
+  ${newsCard()}
+  <div id="sec-seva">${RENDER.seva()}</div>
+  <div id="sec-film">${filmCompact()}</div>
+  <section class="card"><div class="card-h"><h2>🏆 Top 10 contributors</h2><span class="muted small">Thank you 🙏</span></div>${yajmanList()}</section>
+  <div class="sticky-pay"><button class="btn primary" data-act="selfDonate">🙏 Donate</button><button class="btn" data-act="copyUpi">📋 Copy UPI ID</button></div>`;
+}
+function heroCard(T, famN) {
   const st = S.settings;
   return `
   <section class="pub-hero">
@@ -1015,15 +1027,9 @@ function publicPage(T, famN) {
       <div class="ph-amt"><b>${lakh(T.achieved)}</b> <span>of ${lakh(st.target)}</span><em>${T.pct.toFixed(0)}%</em></div>
       <div class="pbar ph-bar" role="img" aria-label="${T.pct.toFixed(0)} percent of the goal"><span style="width:${Math.min(100, T.pct)}%"></span></div>
       <div class="ph-stats"><span><b>${famN}</b> families gave</span><span><b>${lakh(T.remaining)}</b> still needed</span><span><b>${T.daysLeft}</b> days left</span></div>
-      <div class="ph-cta"><button class="btn primary big-cta" data-act="selfDonate">🙏 Donate</button><button class="btn ph-ghost" data-act="goto" data-tab="seva">🪔 Book a seva</button></div>
+      <div class="ph-cta">${ADMIN ? `<button class="btn primary big-cta" data-act="goto" data-tab="collections">🧾 Collections</button><button class="btn ph-ghost" data-act="goto" data-tab="seva">🪔 Sevas</button>` : `<button class="btn primary big-cta" data-act="selfDonate">🙏 Donate</button><button class="btn ph-ghost" data-act="goto" data-tab="seva">🪔 Book a seva</button>`}</div>
     </div>
-  </section>
-  ${payCard()}
-  ${newsCard()}
-  <div id="sec-seva">${RENDER.seva()}</div>
-  <div id="sec-film">${filmCompact()}</div>
-  <section class="card"><div class="card-h"><h2>🏆 Top 10 contributors</h2><span class="muted small">Thank you 🙏</span></div>${yajmanList()}</section>
-  <div class="sticky-pay"><button class="btn primary" data-act="selfDonate">🙏 Donate</button><button class="btn" data-act="copyUpi">📋 Copy UPI ID</button></div>`;
+  </section>`;
 }
 function payCard() {
   const st = S.settings;
@@ -1063,68 +1069,46 @@ RENDER.dashboard = () => {
   else callout = `<div class="callout warn">⚠ At the last-7-day pace (${inr(avg7)}/day) we would reach <b>${lakh(projected)}</b> by ${fmtD(st.deadline)} — short by <b>${lakh(st.target - projected)}</b>. We need <b>${inr(T.perDay)}/day</b> from now.</div>`;
 
   if (!ADMIN) return publicPage(T, famN);
+  const c = cashStats(), k = sevaStats(), newOnline = ONL.items ? ONL.items.filter(x => x.status === 'New').length : 0;
   return `
   ${driveAlert()}
-  ${donateCard()}
-  <section class="card hero-card">
-    <div class="hero-top">
-      <div><div class="eyebrow">Achieved so far</div><div class="big">${lakh(T.achieved)} <span class="of">of ${lakh(st.target)}</span></div></div>
-      <div class="hero-pct">${T.pct.toFixed(1)}%</div>
-    </div>
-    <div class="pbar big-bar" role="img" aria-label="${T.pct.toFixed(1)} percent of target achieved">
-      <span class="seg-open" style="width:${pctOf(st.opening, st.target)}%"></span><span class="seg-col" style="width:${pctOf(T.collected, st.target)}%"></span>
-    </div>
-    <div class="legend">
-      <span><i class="dot open"></i>Before this drive ${lakh(st.opening)}</span>
-      <span><i class="dot col"></i>This drive ${lakh(T.collected)}</span>
-      <span><i class="dot left"></i>Remaining ${lakh(T.remaining)}</span>
-    </div>
-    <div class="hero-stats">
-      <div><b>${T.daysLeft}</b><span>days left in this drive</span></div>
-      <div class="admin-only"><b>${inr(T.perDay)}</b><span>needed per day</span></div>
-      <div class="good-stat"><b>${famN}</b><span>families have already given 🙏</span></div>
-      <div class="admin-only"><b>${inr(T.remaining / Math.max(1, st.towers.length))}</b><span>remaining per tower (avg of ${st.towers.length})</span></div>
-      <div><b>${Math.ceil(T.remaining / Math.max(1, st.minDonation))}</b><span>families at ${inr(st.minDonation)} to close the gap</span></div>
-    </div>
-    ${ADMIN ? callout : ''}
+  ${heroCard(T, famN)}
+  <section class="kpis ops-kpis">
+    ${kpi('Today', inr(T.todayAmt), `${T.todayCount} donor${T.todayCount === 1 ? '' : 's'}`)}
+    ${kpi('This week', inr(weekAmt), `since ${fmtD(mondayOf(t))}`)}
+    ${kpi('Needed per day', inr(T.perDay), `${T.daysLeft} days to ${fmtD(st.deadline)}`, projected < st.target ? 'warn' : '')}
+    ${kpi('Pledged, still due', inr(T.pledgedPending), `${T.pendingCount} famil${T.pendingCount === 1 ? 'y' : 'ies'}${T.openCount ? ` · ${T.openCount} without amount` : ''}`)}
+    ${kpi('Cash in hand', inr(c.inHand), c.inHand ? `of ${inr(c.total)} cash · deposit to HDFC` : 'all cash deposited', c.inHand ? 'warn' : '')}
+    ${kpi('Reminders due', due.length, 'today or overdue', due.length ? 'warn' : '')}
+    ${kpi('Online submissions', ONL.items ? newOnline : '—', !ONL.items ? 'open Collections to load' : newOnline ? 'new · check in Collections' : 'nothing new', newOnline ? 'warn' : '')}
+    ${kpi('Sevas', `${lakh(k.bookedValue + k.due)}`, `of ${lakh(k.value)} · ${k.openCount} open`)}
   </section>
-  ${newsCard()}
-  ${ADMIN ? sevaSpotlight() : `<div id="sec-seva">${RENDER.seva()}</div><div id="sec-film">${RENDER.film().split('<div class="grid-2">')[0]}</div>`}
+  ${callout}
 
-  <section class="kpis">
-    ${ADMIN ? kpi('Today', inr(T.todayAmt), `${T.todayCount} donor${T.todayCount === 1 ? '' : 's'}`) : ''}
-    ${ADMIN ? kpi('This week', inr(weekAmt), `since ${fmtD(mondayOf(t))}`) : ''}
-    ${kpi('Families who have given', `${famN}${st.homes ? `<span class="muted" style="font-size:.9rem"> / ${st.homes} homes</span>` : ''}`, st.homes ? `${pctOf(famN, st.homes).toFixed(0)}% of our society · join them 🙏` : '')}
-    ${(k => kpi('Sevas reserved', `${k.items - (k.items - k.full)} / ${k.items}`, `${lakh(k.bookedValue)} of ${lakh(k.value)} booked`))(sevaStats())}
-    ${ADMIN ? kpi('Pledged, still due', inr(T.pledgedPending), `${T.pendingCount} famil${T.pendingCount === 1 ? 'y' : 'ies'}${T.openCount ? ` · ${T.openCount} amount not given` : ''}`) : kpi('Promised by families', `${T.pendingCount}`, 'families will give after salary day 🙏')}
-    ${ADMIN ? (c => kpi('Cash collected', inr(c.total), c.inHand ? `${inr(c.inHand)} still in hand` : 'all deposited', c.inHand ? 'warn' : ''))(cashStats()) : ''}
-    ${ADMIN ? kpi('Reminders due', due.length, 'today or overdue', due.length ? 'warn' : '') : ''}
-  </section>
-
-  <section class="card admin-only">
+  <section class="card">
     <div class="card-h"><h2>Day-wise collections</h2><span class="muted small">Dashed line = amount needed per day to hit the target</span></div>
     <div class="chart-scroll">${dailyChart()}</div>${spanNote()}
   </section>
 
   <div class="grid-2">
-    <section class="card"><div class="card-h"><h2>🏆 Top 10 contributors</h2><span class="muted small">Highest contributions so far · thank you 🙏</span></div>${yajmanList()}</section>
-    <section class="card admin-only"><div class="card-h"><h2>🪔 Temple seva slots</h2><button class="btn sm" data-act="goto" data-tab="seva">Open →</button></div>${sevaMini()}</section>
+    <section class="card"><div class="card-h"><h2>🪔 Sevas</h2><button class="btn sm" data-act="goto" data-tab="seva">Open →</button></div>${sevaMini()}</section>
+    <section class="card"><h2>💳 How families are giving</h2>${paymentMix()}</section>
   </div>
 
-  <section class="card admin-only">
+  <div class="grid-2">
+    <section class="card"><div class="card-h"><h2>Reminders due</h2><button class="btn sm" data-act="goto" data-tab="pledges">Open →</button></div>
+      ${due.length ? `<div class="rem-list compact">${due.slice(0, 5).map(remCard).join('')}</div>` : empty('No reminders due today 🙏')}
+    </section>
+    <section class="card"><div class="card-h"><h2>Today's drive</h2><button class="btn sm" data-act="goto" data-tab="volunteers">All drives →</button></div>${todaysDrive()}</section>
+  </div>
+
+  <section class="card">
     <div class="card-h"><h2>🏢 Tower-wise progress</h2><span class="muted small">Door-to-known round (known families only), money by tower and what is left to do</span></div>
     ${towerList()}
   </section>
 
-  <div class="grid-2">
-    <section class="card admin-only"><h2>💳 How families are giving</h2>${paymentMix()}</section>
-    <div class="stack">
-      <section class="card admin-only"><div class="card-h"><h2>Today's drive</h2><button class="btn sm" data-act="goto" data-tab="volunteers">All drives →</button></div>${todaysDrive()}</section>
-      <section class="card admin-only"><div class="card-h"><h2>Reminders due</h2><button class="btn sm" data-act="goto" data-tab="pledges">Open →</button></div>
-        ${due.length ? `<div class="rem-list compact">${due.slice(0, 5).map(remCard).join('')}</div>` : empty('No reminders due today 🙏')}
-      </section>
-    </div>
-  </div>`;
+  <section class="card"><div class="card-h"><h2>🏆 Top 10 contributors</h2><span class="muted small">Same list the public sees</span></div>${yajmanList()}</section>
+  `;
 };
 
 function dailyChart() {
@@ -1253,9 +1237,9 @@ function honourAllForm() {
 }
 function sevaMini() {
   const k = sevaStats();
-  const idols = S.idols || [], open = idols.filter(x => !x.sponsor);
-  return `<div class="week-nums"><div><b>${k.bookedValue ? pctOf(k.bookedValue, k.value).toFixed(0) + '%' : '0%'}</b><span>of seva value booked</span></div><div><b>${lakh(k.bookedValue)}</b><span>committed</span></div><div><b>${lakh(k.value - k.bookedValue)}</b><span>still open</span></div></div>
-    <p class="small" style="margin:10px 0 0">${open.length ? `Idols open for sponsorship: <b>${open.map(x => esc(x.name)).join(', ')}</b>` : 'All idols sponsored 🙏'}</p>`;
+  return `<div class="week-nums"><div><b>${lakh(k.bookedValue)}</b><span>received</span></div><div><b>${lakh(k.due)}</b><span>committed, due later</span></div><div><b>${lakh(k.open)}</b><span>still open</span></div></div>
+    <div class="pbar" style="margin-top:10px"><span style="width:${Math.max(2, pctOf(k.bookedValue + k.due, k.value))}%"></span></div>
+    <p class="small muted" style="margin:6px 0 0">${k.openCount} of ${k.items} sevas open · total ${lakh(k.value)} · booking closes ${fmtD(SEVA_FREEZE)}</p>`;
 }
 function paymentMix() {
   const st = S.settings, T = totals(), c = cashStats();
@@ -1747,7 +1731,7 @@ RENDER.pledges = () => {
     ${kpi('Pledges fulfilled', fulfilled.length, inr(sum(fulfilled.map(p => p.amount))), 'good')}
   </section>
   <section class="card"><div class="card-h"><h2>🔔 Send these reminders today</h2><span class="muted small">"Remind" opens WhatsApp with the message filled in and schedules the next reminder in 3 days</span></div>
-    ${due.length ? `<div class="rem-list">${due.map(remCard).join('')}</div>` : empty('All caught up — no reminders due today 🙏')}
+    ${due.length ? `<div class="rem-list">${due.slice(0, 10).map(remCard).join('')}</div>${due.length > 10 ? `<details class="more-list"><summary>Show all ${due.length} reminders</summary><div class="rem-list">${due.slice(10).map(remCard).join('')}</div></details>` : ''}` : empty('All caught up — no reminders due today 🙏')}
   </section>
   <section class="card"><div class="card-h"><h2>All pledges</h2>
     <div class="seg">${['Pending', 'Fulfilled', 'Cancelled', ''].map(s => `<label><input type="radio" name="pf" value="${s}" data-pledge-filter ${UI.pledgeStatus === s ? 'checked' : ''}> ${s || 'All'}</label>`).join('')}</div></div>
@@ -1995,7 +1979,7 @@ function receiptsSection() {
 // One practical seva section: every seva in one list, biggest first, with what is received and what is still open
 function sevaItem(x) {
   const v = sevaVal(x), tag = x.group === 'event' ? 'Mahotsav' : x.idol ? 'Murti' : 'Temple';
-  if (!ADMIN) {
+  {
     const given = SEVA_GIVEN[x.id] ? ' · Gupt Daan 🙏' : '';
     if (x.id === 'seva0') return `<div class="sv-row featured"><div class="sv-main"><span class="sv-star">🌟 Signature seva</span><b>${esc(x.name)}</b>
       <ul class="sv-feat"><li>Your family name <b>carved in the black stone</b></li><li>First <b>abhishek &amp; aarti</b> with the priests on Prana Pratishtha day</li><li>Seat in the <b>Day 1 pooja</b></li></ul>
@@ -2024,18 +2008,18 @@ RENDER.seva = () => {
   ${sevaAdmin()}
   <section class="card seva-one">
     <div class="card-h"><h2>🙏 Choose your seva</h2><span class="muted small">${sevaOpen() ? `Booking open till ${fmtD(SEVA_FREEZE)}` : 'Booking closed'}</span></div>
-    ${ADMIN && imgs.length ? `<div class="sv-photos">${imgs.map(([src, alt]) => `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${esc(alt)}" loading="lazy" width="320" height="240"></a>`).join('')}<div class="sv-photo-cap">Mahadev's home is rising · stone arrived 11 Dec</div></div>` : ''}
+    ${false && imgs.length ? `<div class="sv-photos">${imgs.map(([src, alt]) => `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${esc(alt)}" loading="lazy" width="320" height="240"></a>`).join('')}<div class="sv-photo-cap">Mahadev's home is rising · stone arrived 11 Dec</div></div>` : ''}
     <div class="sv-perks"><span>🪔 <b>₹51,000+</b>: top 30 sit in the <b>Day 1, 2 or 3 pooja</b></span><span>🪨 Name <b>carved in black stone</b></span><span>💳 Book with <b>${bookingRule()}</b>, rest in instalments</span></div>
     <div class="sv-total"><span class="pbar"><span style="width:${Math.max(2, pctOf(given, total))}%"></span></span><small>${lakh(given)} received of ${lakh(total)} · <b>${lakh(sum(all.map(x => sevaVal(x).open)))} open</b></small></div>
-    ${ADMIN ? `<div class="sv-list">${all.map(sevaItem).join('')}</div>` : [['🛕 Temple', all.filter(x => !x.group && !x.idol)], ['🙏 Murtis', all.filter(x => x.idol), done], ['🪔 Prana Pratishtha Mahotsav', all.filter(x => x.group === 'event')]].filter(([, l]) => l.length).map(([h, l, sp]) => `<h3 class="sv-h">${h}</h3><div class="sv-list">${l.map(sevaItem).join('')}${(sp || []).map(x => `<div class="sv-row sponsored"><div class="sv-main"><b>${esc(x.name)}${/murti|shivling/i.test(x.name) ? '' : ' murti'}</b><small>✓ <b>Sponsored · ${esc(x.sponsor)} 🙏</b></small></div><div class="sv-side">${x.name === 'Narmadeshwar Shivling' ? '<b>₹50,000</b>' : ''}</div></div>`).join('')}</div>`).join('')}
-    ${ADMIN && done.length ? `<p class="small muted" style="margin:10px 0 0">Already sponsored 🙏 ${done.map(x => `${esc(x.name)} (${esc(x.sponsor)})`).join(' · ')}</p>` : ''}
-    ${!ADMIN ? `<p class="sv-any-line">Any amount is seva too. <button class="link" data-act="selfDonate">Donate any amount ›</button></p>` : `<div class="sv-any"><div><b>Any amount is seva too</b><div class="chips tier-pick" style="margin-top:6px">${[501, 1101, 2101, 5101, 11001, 21001].map(t => `<button type="button" class="chip" data-act="donateAmt" data-v="${t}">${inr(t)}</button>`).join('')}</div></div>
+    ${[['🛕 Temple', all.filter(x => !x.group && !x.idol)], ['🙏 Murtis', all.filter(x => x.idol), done], ['🪔 Prana Pratishtha Mahotsav', all.filter(x => x.group === 'event')]].filter(([, l]) => l.length).map(([h, l, sp]) => `<h3 class="sv-h">${h}</h3><div class="sv-list">${l.map(sevaItem).join('')}${(sp || []).map(x => `<div class="sv-row sponsored"><div class="sv-main"><b>${esc(x.name)}${/murti|shivling/i.test(x.name) ? '' : ' murti'}</b><small>✓ <b>Sponsored · ${esc(x.sponsor)} 🙏</b></small></div><div class="sv-side">${x.name === 'Narmadeshwar Shivling' ? '<b>₹50,000</b>' : ''}</div></div>`).join('')}</div>`).join('')}
+    ${false && done.length ? `<p class="small muted" style="margin:10px 0 0">Already sponsored 🙏 ${done.map(x => `${esc(x.name)} (${esc(x.sponsor)})`).join(' · ')}</p>` : ''}
+    ${true ? `<p class="sv-any-line">Any amount is seva too. <button class="link" data-act="selfDonate">Donate any amount ›</button></p>` : `<div class="sv-any"><div><b>Any amount is seva too</b><div class="chips tier-pick" style="margin-top:6px">${[501, 1101, 2101, 5101, 11001, 21001].map(t => `<button type="button" class="chip" data-act="donateAmt" data-v="${t}">${inr(t)}</button>`).join('')}</div></div>
       <div class="row-actions"><button class="btn primary" data-act="selfDonate">Donate any amount</button><button class="btn" data-act="selfDonate">🧾 Already paid? Send details</button></div></div>`}
     <div class="row-actions sv-contact"${ADMIN ? '' : ' hidden'}><a class="btn sm wa" href="https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(`Har Har Mahadev 🙏 I would like to book a seva for ${st.temple}.`)}" target="_blank" rel="noopener">💬 Questions? WhatsApp ${esc(st.auditName)}</a><button class="btn sm wa" data-act="shareSevas">📣 Invite a family</button></div>
     <p class="hint">* Prana Pratishtha date and temple name to be confirmed. Pooja places go to the 30 highest confirmed contributions of ₹51,000 and above; session decided by the Temple Committee. Every rupee is receipted.</p>
   </section>
   ${ADMIN ? `<section class="card"><h2>Admin · seva tools</h2><div class="row-actions" style="justify-content:flex-start"><button class="btn sm" data-act="addSeva">+ Add seva item</button><a class="btn sm" href="assets/seva-slide.jpg" download="Temple-seva-slide.jpg">🖼 Seva slide</a><a class="btn sm" href="assets/mahotsav-seva-slide.jpg" download="Prana-Pratishtha-seva-slide.jpg">🖼 Mahotsav slide</a></div>
-    <div class="rem-list" style="margin-top:10px">${(S.idols || []).map(x => `<div class="rem"><div><div class="who">${esc(x.name)}${x.amount ? ` · ${inr(x.amount)}` : ''}</div><div class="meta">${x.sponsor ? `Sponsored by <b>${esc(x.sponsor)}</b>` : 'Open'}</div></div><div class="row-actions"><button class="btn sm" data-act="setIdol" data-id="${x.id}">${x.sponsor ? 'Edit' : 'Assign sponsor'}</button></div></div>`).join('')}</div></section>` : ''}`;
+    <div class="rem-list" style="margin-top:10px">${(S.idols || []).map(x => `<div class="rem"><div><div class="who">${esc(x.name)}${x.amount ? ` · ${inr(x.amount)}` : ''}</div><div class="meta">${x.sponsor ? `Sponsored by <b>${esc(x.sponsor)}</b>` : SEVA_COMMIT[x.id] ? `Gupt Daan 🙏 committed · ${lakh(SEVA_GIVEN[x.id] || 0)} received` : SEVA_GIVEN[x.id] ? `${lakh(SEVA_GIVEN[x.id])} received (Gupt Daan) · rest open` : 'Open'}</div></div><div class="row-actions"><button class="btn sm" data-act="setIdol" data-id="${x.id}">${x.sponsor ? 'Edit' : 'Assign sponsor'}</button></div></div>`).join('')}</div></section>` : ''}`;
 };
 
 /* ---------- Volunteers & drives ---------- */

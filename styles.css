@@ -713,3 +713,7 @@ h1.brand-title { margin: 0; font-size: inherit; font-weight: inherit; line-heigh
 .sv-feat { margin: 6px 0 4px; padding-left: 18px; font-size: .88rem; }
 .sv-feat li { margin: 2px 0; }
 #sec-seva .sv-row.featured { grid-column: 1 / -1; }
+.ops-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; }
+@media (max-width: 760px) { .ops-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.more-list { margin-top: 10px; }
+.more-list summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 6px 0; }
