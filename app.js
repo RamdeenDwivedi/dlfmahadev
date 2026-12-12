@@ -1457,11 +1457,11 @@ function payApps(ctx) {
   return `<div class="pay-apps">
     <div class="small" style="font-weight:700;margin-bottom:6px" id="${ctx}-pay-amt">Pay</div>
     <ol class="pay-steps">
-      <li>Tap your app. We copy the UPI ID for you and open the app:<div class="pay-app-grid">
+      <li>Tap your app. <b>PhonePe / Paytm</b> open with the UPI ID and amount filled in. For <b>GPay</b> we copy the UPI ID and open GPay:<div class="pay-app-grid">
         <button type="button" class="btn app" data-act="payApp" data-app="gpay" data-ctx="${ctx}">GPay</button>
         <button type="button" class="btn app" data-act="payApp" data-app="phonepe" data-ctx="${ctx}">PhonePe</button>
         <button type="button" class="btn app" data-act="payApp" data-app="paytm" data-ctx="${ctx}">Paytm</button></div></li>
-      <li>In the app tap <b>Pay UPI ID</b> (PhonePe / Paytm: <b>To UPI ID</b>), <b>paste</b> the UPI ID and type the amount shown above.<br><span class="small">App didn't open? Open it yourself. <button type="button" class="btn primary sm" data-act="copyUpi">📋 Copy UPI ID</button></span></li>
+      <li><b>GPay</b> (or if an app shows an error): tap <b>Pay UPI ID</b> (PhonePe / Paytm: <b>To UPI ID</b>), <b>paste</b> the UPI ID and type the amount shown above.<br><span class="small">App didn't open? Open it yourself. <button type="button" class="btn primary sm" data-act="copyUpi">📋 Copy UPI ID</button></span></li>
       <li>Pay, then come back here and attach the screenshot.</li>
     </ol>
     <div class="small muted" style="margin-top:6px">UPI ID: <b>${esc(S.settings.upi)}</b> · or <button type="button" class="link small" data-act="saveQr" data-ctx="${ctx}">save the QR</button> to scan from another phone.</div></div>`;
@@ -2926,11 +2926,13 @@ const ACTIONS = {
     else { const f = $('#modal-body form[data-form=selfDonate]'); if (!f) return; amt = Math.round(+f.amount.value || 0); if (!(amt > 0)) { f.amount.focus(); return toast('Choose or type the amount first'); }
       const who = [f.tower.value.replace('Tower ', ''), f.flat.value].filter(Boolean).join('-'); note = `Temple seva${who ? ' ' + who : ''}`; }
     saveDraft({ payAt: Date.now() });
-    // Payment apps reject web payment links to this business UPI ID, so: copy the UPI ID, then just open the app.
-    const ok = await copyText(S.settings.upi, `UPI ID copied ✓ In ${APP_NAMES[ds.app]} tap "Pay UPI ID", paste, enter ${inr(amt)}`);
+    // Always copy the UPI ID first, so the donor can paste it if the app refuses the filled-in payment.
+    // GPay blocks website payment links to business UPI IDs (tested 12 Dec), so GPay only opens the app; PhonePe / Paytm get the UPI ID + amount filled in.
+    const prefill = ds.app !== 'gpay';
+    const ok = await copyText(S.settings.upi, prefill ? `Opening ${APP_NAMES[ds.app]} with the UPI ID and ${inr(amt)} filled in. UPI ID also copied ✓` : `UPI ID copied ✓ In GPay tap "Pay UPI ID", paste, enter ${inr(amt)}`);
     if (ok && b) { b.classList.add('copied'); setTimeout(() => b.classList.remove('copied'), 3000); }
     if (!ON_PHONE) return toast('On a computer, scan the QR code with your phone to pay 🙏');
-    setTimeout(() => { location.href = openAppLink(ds.app); }, 1200);
+    setTimeout(() => { location.href = prefill ? appLink(ds.app, amt, note) : openAppLink(ds.app); }, prefill ? 600 : 1200);
   },
   catAdd: () => { const tb = $('#cat-rows'); if (!tb) return; const id = 's' + Date.now().toString(36).slice(-6);
     tb.insertAdjacentHTML('beforeend', `<tr data-row="${id}"><td><input name="cname" placeholder="New seva" aria-label="Seva name" required></td><td><input name="camount" type="number" min="1000" step="1000" value="51000" list="lvls" aria-label="Amount" required></td><td><select name="cgroup" aria-label="Section"><option value="">Temple</option><option value="event">Mahotsav</option></select></td><td><button type="button" class="btn sm ghost" data-act="catRm">Remove</button></td></tr>`); tb.lastElementChild.querySelector('input').focus(); },
