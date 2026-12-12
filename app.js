@@ -972,7 +972,12 @@ function render() {
   if (!tabOk(tab) && tab !== 'receipt') tab = 'dashboard';
   renderHeader();
   const main = $('#main');
-  main.innerHTML = RENDER[tab]() + viewFooter();
+  if (!ADMIN && tab !== 'receipt') {
+    const want = tab; tab = 'dashboard';
+    main.innerHTML = RENDER.dashboard() + viewFooter();
+    $('#tabs').hidden = true;
+    if (want !== 'dashboard') setTimeout(() => { const el = document.getElementById('sec-' + want); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 50);
+  } else { $('#tabs').hidden = false; main.innerHTML = RENDER[tab]() + viewFooter(); }
   stripAdmin(main);
   hydrate(main);
   if (ADMIN) hydrateShots(main);
@@ -984,7 +989,10 @@ function viewFooter() {
   return `<footer class="view-foot">${ADMIN ? `You are in the <b>admin view</b> on this phone. <button class="btn sm" data-act="adminLogout">Switch to public view</button>`
     : `Har Har Mahadev 🙏 · Questions? WhatsApp ${esc(S.settings.auditName)} · ${esc(fmtPhone(S.settings.auditPhone))} · <button class="link small" data-act="askReceipt">Get my receipt</button> · <button class="link small" data-act="adminLogin">Committee login</button><br><span class="small muted">Prana Pratishtha date yet to be confirmed · Temple name subject to change.</span>`}</footer>`;
 }
-function go(t) { if (!tabOk(t)) t = 'dashboard'; tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo({ top: 0 }); }
+function go(t) {
+  if (!ADMIN && PUBLIC_TABS.includes(t)) { const el = document.getElementById('sec-' + t); if (el && t !== 'dashboard') return el.scrollIntoView({ behavior: 'smooth' }); if (t === 'dashboard') return window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  if (!tabOk(t)) t = 'dashboard'; tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo({ top: 0 });
+}
 
 /* ---------- Dashboard ---------- */
 RENDER.dashboard = () => {
@@ -1028,7 +1036,7 @@ RENDER.dashboard = () => {
     ${ADMIN ? callout : ''}
   </section>
   ${newsCard()}
-  ${sevaSpotlight()}
+  ${ADMIN ? sevaSpotlight() : `<div id="sec-seva">${RENDER.seva()}</div><div id="sec-film">${RENDER.film().split('<div class="grid-2">')[0]}</div>`}
 
   <section class="kpis">
     ${ADMIN ? kpi('Today', inr(T.todayAmt), `${T.todayCount} donor${T.todayCount === 1 ? '' : 's'}`) : ''}
@@ -1047,7 +1055,7 @@ RENDER.dashboard = () => {
 
   <div class="grid-2">
     <section class="card"><div class="card-h"><h2>🏆 Top 10 contributors</h2><span class="muted small">Highest contributions so far · thank you 🙏</span></div>${yajmanList()}</section>
-    <section class="card"><div class="card-h"><h2>🪔 Temple seva slots</h2><button class="btn sm" data-act="goto" data-tab="seva">Open →</button></div>${sevaMini()}</section>
+    <section class="card admin-only"><div class="card-h"><h2>🪔 Temple seva slots</h2><button class="btn sm" data-act="goto" data-tab="seva">Open →</button></div>${sevaMini()}</section>
   </div>
 
   <section class="card admin-only">
