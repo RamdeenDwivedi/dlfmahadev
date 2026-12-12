@@ -140,7 +140,7 @@ const DEFAULT_IDOLS = [
   ['Nandi Ji', '', 100000, 'Black stone murti & Pratishtha'], ['Kartik Ji', '', 51000, 'Marble murti'], ['Mata Parvati', '', 51000, 'Marble murti'],
 ].map(([name, sponsor, amount, note], i) => ({ id: 'idol' + i, name, sponsor, amount, note }));
 const FILMS = {
-  short: { label: '1-minute film', en: 'film-1min-en.mp4', hi: 'film-1min-hi.mp4', poster: 'poster-1min.jpg',
+  short: { label: '1-minute film', en: 'film-1min-en.mp4', hi: 'film-1min-hi.mp4', poster: 'poster-1min-v2.jpg',
     chapters: [[0, 'Om Namah Shivaya'], [5, 'DLF Woodland Heights'], [10, 'Our festivals'], [15, 'Bhoomi pujan'], [20, 'Foundation 100% complete'], [25, 'Rajasthan pink sandstone'], [30, 'Prana Pratishtha'], [35, 'Where we stand'], [40, 'Families coming forward'], [45, 'Choose your offering'], [50, 'Sponsor a seva'], [55, 'Scan & give']] },
   full: { label: 'Full film (~7 min)', en: 'film-full-en.mp4', hi: 'film-full-hi.mp4', poster: 'poster-full.jpg', hiScale: 443.2 / 433.5,
     chapters: [[0, '3,000+ residents. One heart.'], [30, 'Where there is no temple, there is no dharma'], [60, 'The divine vision'], [90, 'Every festival, one family'], [150, 'Standing proud, together'], [180, 'Cultural nights'], [210, 'Our vision'], [240, 'What we are building'], [270, 'Road to Prana Pratishtha'], [300, 'Every contribution is a seva'], [330, 'Our volunteers'], [360, 'How we honour donors'], [390, 'Tan · Man · Dhan — join the Temple Committee']] },
@@ -992,11 +992,54 @@ function render() {
 }
 function viewFooter() {
   return `<footer class="view-foot">${ADMIN ? `You are in the <b>admin view</b> on this phone. <button class="btn sm" data-act="adminLogout">Switch to public view</button>`
-    : `Har Har Mahadev 🙏 · Questions? WhatsApp ${esc(S.settings.auditName)} · ${esc(fmtPhone(S.settings.auditPhone))} · <button class="link small" data-act="askReceipt">Get my receipt</button> · <button class="link small" data-act="adminLogin">Committee login</button><br><span class="small muted">Prana Pratishtha date yet to be confirmed · Temple name subject to change.</span>`}</footer>`;
+    : `<div class="sk-foot">यत्र नास्ति देवालयः, तत्र नास्ति धर्मः</div>Har Har Mahadev 🙏 · <button class="link small" data-act="shareAudit">Questions? WhatsApp ${esc(S.settings.auditName)}</button> · <button class="link small" data-act="askReceipt">Get my receipt</button> · <button class="link small" data-act="shareSevas">Invite a family</button> · <button class="link small" data-act="adminLogin">Committee login</button>`}</footer>`;
 }
 function go(t) {
   if (!ADMIN && PUBLIC_TABS.includes(t)) { const el = document.getElementById('sec-' + t); if (el && t !== 'dashboard') return el.scrollIntoView({ behavior: 'smooth' }); if (t === 'dashboard') return window.scrollTo({ top: 0, behavior: 'smooth' }); }
   if (!tabOk(t)) t = 'dashboard'; tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo({ top: 0 });
+}
+
+/* ---------- Public one-page site: hero › pay › update › sevas › film › contributors ---------- */
+function publicPage(T, famN) {
+  const st = S.settings;
+  return `
+  <section class="pub-hero">
+    <img class="ph-img" src="assets/temple-hero.jpg" alt="The pink sandstone temple being built" width="544" height="540">
+    <div class="ph-body">
+      <h1>Mahadev's home is rising</h1>
+      <p class="ph-sub">The stone has arrived and the Rajasthani shilpkars are at work. Help us finish it.</p>
+      <div class="ph-amt"><b>${lakh(T.achieved)}</b> <span>of ${lakh(st.target)}</span><em>${T.pct.toFixed(0)}%</em></div>
+      <div class="pbar ph-bar" role="img" aria-label="${T.pct.toFixed(0)} percent of the goal"><span style="width:${Math.min(100, T.pct)}%"></span></div>
+      <div class="ph-stats"><span><b>${famN}</b> families gave</span><span><b>${lakh(T.remaining)}</b> still needed</span><span><b>${T.daysLeft}</b> days left</span></div>
+      <div class="ph-cta"><button class="btn primary big-cta" data-act="selfDonate">🙏 Donate</button><button class="btn ph-ghost" data-act="goto" data-tab="seva">🪔 Book a seva</button></div>
+    </div>
+  </section>
+  ${payCard()}
+  ${newsCard()}
+  <div id="sec-seva">${RENDER.seva()}</div>
+  <div id="sec-film">${filmCompact()}</div>
+  <section class="card"><div class="card-h"><h2>🏆 Top 10 contributors</h2><span class="muted small">Thank you 🙏</span></div>${yajmanList()}</section>
+  <div class="sticky-pay"><button class="btn primary" data-act="selfDonate">🙏 Donate</button><button class="btn" data-act="copyUpi">📋 Copy UPI ID</button></div>`;
+}
+function payCard() {
+  const st = S.settings;
+  return `<section class="card pay-card" id="donate">
+    <div class="card-h"><h2>💳 Give in 3 steps</h2><span class="muted small">Any amount · every rupee receipted</span></div>
+    <div class="callout warn pay-note"><b>Note:</b> For now, please use the <b>Copy UPI ID</b> option to pay.</div>
+    <ol class="pay3">
+      <li><b>Copy the UPI ID</b><div class="upi-row"><code>${esc(st.upi)}</code><button class="btn primary" data-act="copyUpi">📋 Copy UPI ID</button></div></li>
+      <li><b>Pay in GPay / PhonePe / Paytm</b><span>Tap <b>Pay UPI ID</b> (or <b>To UPI ID</b>), paste, enter any amount.</span></li>
+      <li><b>Send us the screenshot</b><span>Your thank-you receipt follows.</span><button class="btn" data-act="selfDonate">🧾 Already paid? Send screenshot</button></li>
+    </ol>
+    <details class="pay-qr-more"><summary>▦ Show QR code (scan from another phone)</summary><img src="assets/upi-qr-hdfc.jpg" alt="Temple UPI QR (HDFC Bank)" width="220" height="281" loading="lazy"></details>
+  </section>`;
+}
+function filmCompact() {
+  return `<section class="card film-card">
+    <div class="card-h"><h2>🎬 The temple film</h2><span class="muted small">Watch, then share with a neighbour</span></div>
+    ${filmPlayer(true)}
+    <div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn sm wa" data-act="shareFilm">💬 Share on WhatsApp</button></div>
+  </section>`;
 }
 
 /* ---------- Dashboard ---------- */
@@ -1015,6 +1058,7 @@ RENDER.dashboard = () => {
   else if (projected >= st.target) callout = `<div class="callout good">✅ At the last-7-day pace (${inr(avg7)}/day) we would reach <b>${lakh(projected)}</b> by ${fmtD(st.deadline)} — on track.</div>`;
   else callout = `<div class="callout warn">⚠ At the last-7-day pace (${inr(avg7)}/day) we would reach <b>${lakh(projected)}</b> by ${fmtD(st.deadline)} — short by <b>${lakh(st.target - projected)}</b>. We need <b>${inr(T.perDay)}/day</b> from now.</div>`;
 
+  if (!ADMIN) return publicPage(T, famN);
   return `
   ${driveAlert()}
   ${donateCard()}
@@ -1069,7 +1113,7 @@ RENDER.dashboard = () => {
   </section>
 
   <div class="grid-2">
-    <section class="card"><h2>💳 How families are giving</h2>${paymentMix()}</section>
+    <section class="card admin-only"><h2>💳 How families are giving</h2>${paymentMix()}</section>
     <div class="stack">
       <section class="card admin-only"><div class="card-h"><h2>Today's drive</h2><button class="btn sm" data-act="goto" data-tab="volunteers">All drives →</button></div>${todaysDrive()}</section>
       <section class="card admin-only"><div class="card-h"><h2>Reminders due</h2><button class="btn sm" data-act="goto" data-tab="pledges">Open →</button></div>
@@ -1945,6 +1989,11 @@ function receiptsSection() {
 // One practical seva section: every seva in one list, biggest first, with what is received and what is still open
 function sevaItem(x) {
   const v = sevaVal(x), tag = x.group === 'event' ? 'Mahotsav' : x.idol ? 'Murti' : 'Temple';
+  if (!ADMIN) {
+    const given = SEVA_GIVEN[x.id] ? ' · Gupt Daan 🙏' : '';
+    return `<div class="sv-row ${v.open ? '' : 'full'}"><div class="sv-main"><b>${esc(x.name)}</b>${v.booked ? `<div class="sv-bar"><span style="width:${Math.max(4, v.pct)}%"></span></div><small>${v.open ? `${lakh(v.booked)} given${given} · <b>${lakh(v.open)} open</b>` : '✓ Fully sponsored 🙏'}</small>` : v.parts.length ? `<small>Can be shared: ${v.parts.map(a => lakh(a)).join(' / ')}</small>` : ''}</div>
+      <div class="sv-side"><b>${inr(x.amount * x.slots)}</b>${v.open && sevaOpen() ? `<button class="btn sm primary" data-act="chooseSeva" data-seva="${x.id}">Choose</button>` : ''}</div></div>`;
+  }
   const given = SEVA_GIVEN[x.id], ss = sheetSeva(x.id), names = [...(given ? [`Gupt Daan 🙏 ${lakh(given)}`] : []), ...(ss ? ss.bookings.map(b => `${b.name} ${lakh(b.share)}`) : [])];
   return `<div class="sv-item ${v.open ? '' : 'full'}">
     <div class="sv-main"><div class="sv-name"><b>${esc(x.name)}</b> <span class="sv-tag ${tag.toLowerCase()}">${tag}</span></div>
@@ -1964,15 +2013,15 @@ RENDER.seva = () => {
   ${sevaAdmin()}
   <section class="card seva-one">
     <div class="card-h"><h2>🙏 Choose your seva</h2><span class="muted small">${sevaOpen() ? `Booking open till ${fmtD(SEVA_FREEZE)}` : 'Booking closed'}</span></div>
-    ${imgs.length ? `<div class="sv-photos">${imgs.map(([src, alt]) => `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${esc(alt)}" loading="lazy" width="320" height="240"></a>`).join('')}<div class="sv-photo-cap">Mahadev's home is rising · stone arrived 11 Dec</div></div>` : ''}
+    ${ADMIN && imgs.length ? `<div class="sv-photos">${imgs.map(([src, alt]) => `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${esc(alt)}" loading="lazy" width="320" height="240"></a>`).join('')}<div class="sv-photo-cap">Mahadev's home is rising · stone arrived 11 Dec</div></div>` : ''}
     <div class="sv-perks"><span>🪔 <b>₹51,000+</b>: top 30 sit in the <b>Day 1, 2 or 3 pooja</b></span><span>🪨 Name <b>carved in black stone</b></span><span>💳 Book with <b>${bookingRule()}</b>, rest in instalments</span></div>
     <div class="sv-total"><span class="pbar"><span style="width:${Math.max(2, pctOf(given, total))}%"></span></span><small>${lakh(given)} given of ${lakh(total)} · <b>${lakh(total - given)} open</b></small></div>
-    <div class="sv-list">${all.map(sevaItem).join('')}</div>
+    ${ADMIN ? `<div class="sv-list">${all.map(sevaItem).join('')}</div>` : [['🛕 Temple', all.filter(x => !x.group && !x.idol)], ['🙏 Murtis', all.filter(x => x.idol)], ['🪔 Prana Pratishtha Mahotsav', all.filter(x => x.group === 'event')]].filter(([, l]) => l.length).map(([h, l]) => `<h3 class="sv-h">${h}</h3><div class="sv-list">${l.map(sevaItem).join('')}</div>`).join('')}
     ${done.length ? `<p class="small muted" style="margin:10px 0 0">Already sponsored 🙏 ${done.map(x => `${esc(x.name)} (${esc(x.sponsor)})`).join(' · ')}</p>` : ''}
-    <div class="sv-any"><div><b>Any amount is seva too</b><div class="chips tier-pick" style="margin-top:6px">${[501, 1101, 2101, 5101, 11001, 21001].map(t => `<button type="button" class="chip" data-act="donateAmt" data-v="${t}">${inr(t)}</button>`).join('')}</div></div>
-      <div class="row-actions"><button class="btn primary" data-act="selfDonate">Donate any amount</button><button class="btn" data-act="selfDonate">🧾 Already paid? Send details</button></div></div>
-    <div class="row-actions sv-contact"><a class="btn sm wa" href="https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(`Har Har Mahadev 🙏 I would like to book a seva for ${st.temple}.`)}" target="_blank" rel="noopener">💬 Questions? WhatsApp ${esc(st.auditName)}</a><button class="btn sm wa" data-act="shareSevas">📣 Invite a family</button></div>
-    <p class="hint">* Terms &amp; conditions apply. Pooja places go to the 30 highest confirmed contributions of ₹51,000 and above; session decided by the Temple Committee. Every rupee is receipted.</p>
+    ${!ADMIN ? `<p class="sv-any-line">Any amount is seva too. <button class="link" data-act="selfDonate">Donate any amount ›</button></p>` : `<div class="sv-any"><div><b>Any amount is seva too</b><div class="chips tier-pick" style="margin-top:6px">${[501, 1101, 2101, 5101, 11001, 21001].map(t => `<button type="button" class="chip" data-act="donateAmt" data-v="${t}">${inr(t)}</button>`).join('')}</div></div>
+      <div class="row-actions"><button class="btn primary" data-act="selfDonate">Donate any amount</button><button class="btn" data-act="selfDonate">🧾 Already paid? Send details</button></div></div>`}
+    <div class="row-actions sv-contact"${ADMIN ? '' : ' hidden'}><a class="btn sm wa" href="https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(`Har Har Mahadev 🙏 I would like to book a seva for ${st.temple}.`)}" target="_blank" rel="noopener">💬 Questions? WhatsApp ${esc(st.auditName)}</a><button class="btn sm wa" data-act="shareSevas">📣 Invite a family</button></div>
+    <p class="hint">* Prana Pratishtha date and temple name to be confirmed. Pooja places go to the 30 highest confirmed contributions of ₹51,000 and above; session decided by the Temple Committee. Every rupee is receipted.</p>
   </section>
   ${ADMIN ? `<section class="card"><h2>Admin · seva tools</h2><div class="row-actions" style="justify-content:flex-start"><button class="btn sm" data-act="addSeva">+ Add seva item</button><a class="btn sm" href="assets/seva-slide.jpg" download="Temple-seva-slide.jpg">🖼 Seva slide</a><a class="btn sm" href="assets/mahotsav-seva-slide.jpg" download="Prana-Pratishtha-seva-slide.jpg">🖼 Mahotsav slide</a></div>
     <div class="rem-list" style="margin-top:10px">${(S.idols || []).map(x => `<div class="rem"><div><div class="who">${esc(x.name)}${x.amount ? ` · ${inr(x.amount)}` : ''}</div><div class="meta">${x.sponsor ? `Sponsored by <b>${esc(x.sponsor)}</b>` : 'Open'}</div></div><div class="row-actions"><button class="btn sm" data-act="setIdol" data-id="${x.id}">${x.sponsor ? 'Edit' : 'Assign sponsor'}</button></div></div>`).join('')}</div></section>` : ''}`;
