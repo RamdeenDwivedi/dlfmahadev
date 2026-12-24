@@ -145,7 +145,7 @@ const DEFAULT_SEVAS = [
   ['seva34', 'Lord Hanuman',                              51000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Primary Hanuman idol'],
   ['seva35', 'Lord Hanuman (Small)',                      21000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Smaller Hanuman idol (revised from 51k on sheet)'],
   ['seva36', 'Lord Shiva',                               100000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Main deity sponsorship (confirm if separate from existing Shivling)'],
-  ['seva37', 'Nandi',                                     51000, 1,  'Sacred Idols & Fittings',    'Confirm Qty/Unit',   'Bracketed with Trishul on sheet - confirm separate (Rs 51k ea) vs combined'],
+  ['seva37', 'Nandi',                                    100000, 1,  'Sacred Idols & Fittings',    'Confirm Qty/Unit',   'Rs 1L per 24 Dec committee sheet (was Rs 51k); Trishul bracketed with Nandi - confirm separate vs combined'],
   ['seva38', 'Trishul',                                   51000, 1,  'Sacred Idols & Fittings',    'Confirm Qty/Unit',   'Bracketed with Nandi on sheet - confirm separate (Rs 51k ea) vs combined'],
   ['seva8',  'Temple Bell (Ghanta)',                      51000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Main temple bell'],
   ['seva39', 'Pooja Utensils',                            51000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Brass/copper daily pooja utensils set'],
@@ -742,7 +742,7 @@ const idolSeva = x => ({ id: x.id, name: x.id === 'idol3' ? 'Nandi Ji murti & Tr
 const findSeva = id => (S.sevas || []).find(v => v.id === id) || ((S.idols || []).find(v => v.id === id && !v.sponsor) && idolSeva(S.idols.find(v => v.id === id)));
 function sevaVal(x) {
   const ss = sheetSeva(x.id), total = x.amount * x.slots;
-  const booked = Math.min(total, (SEVA_GIVEN[x.id] || 0) + (ss ? sum(ss.bookings.map(b => +b.share || 0)) : sum(x.bookings.filter(b => !SEVA_PRE_LOCAL.includes(b.id)).map(b => +b.amount || x.amount))));
+  const booked = Math.min(total, (SEVA_GIVEN[x.id] || 0) + namedSum(x.id) + (ss ? sum(ss.bookings.map(b => +b.share || 0)) : sum(x.bookings.filter(b => !SEVA_PRE_LOCAL.includes(b.id)).map(b => +b.amount || x.amount))));
   const reserved = total > 0 ? Math.min(total, Math.max(booked, SEVA_COMMIT[x.id] || 0)) : 0, open = total - reserved, parts = total >= 200000 ? SEVA_PARTS.filter(v => v < x.amount && v <= open) : [];
   return { total, booked, open, pct: pctOf(booked, total), parts, due: reserved - booked };
 }
@@ -1235,8 +1235,9 @@ function towerList() {
 // Honour roll: special sponsors confirmed by the committee + the WH register (before the drive) + paid receipts in the drive book.
 // Gupt Daan donors are never named. Corrections come from the Temple Committee (Mr. Ram).
 const HONOUR_SPECIAL = [
-  { donor: 'Gupt Daan 🙏', note: 'Received ₹53,000: Ghanta ₹11,000 · Nandi Ji & Trishul ₹21,000 · Hanuman Ji ₹21,000', amount: 171000, committed: 'committed · ₹1,18,000 pending' },
+  { donor: 'Gupt Daan 🙏', note: 'Received ₹74,000: Ghanta ₹11,000 · Nandi Ji ₹42,000 · Hanuman Ji ₹21,000', amount: 171000, committed: 'committed · ₹97,000 pending' },
   { donor: 'Shri Murali ji', note: 'Narmadeshwar Shivling', amount: 50000 },
+  { donor: 'Ashok ji', note: 'Lord Shiva ₹50,000 · Nandi Ji ₹25,000 (part)', amount: 75000 },
 ];
 const normName = n => String(n || '').toLowerCase().replace(/\b(mr|mrs|ms|shri|smt|dr|ji)\b\.?/g, '').replace(/[^a-z]/g, '');
 const normFlat = f => { const m = String(f || '').toUpperCase().match(/([A-Z])\s*-?\s*0*(\d{1,3})/); return m ? `${m[1]}-${m[2].padStart(3, '0')}` : ''; };
@@ -1874,7 +1875,10 @@ function sevaChips(x) {
 }
 const SEVA_PRE_LOCAL = ['b-gupt-ghanta'];
 // money already received for a seva before online booking (Gupt Daan): shown as progress, the rest stays open for everyone
-const SEVA_GIVEN = { seva8: 11000 }; // Gupt Daan received towards Temple Ghanta
+const SEVA_GIVEN = { seva8: 11000, seva34: 21000, seva37: 42000 }; // Gupt Daan received: Ghanta 11k, Hanuman 21k, Nandi 21k (12 Dec) + 21k (24 Dec)
+// Named donors' money received (committee sheet, 24 Dec 2026). Their payments are in the Collections tab as day totals, so never also add them as bookings.
+const SEVA_NAMED = { seva36: [{ name: 'Ashok ji', amount: 50000 }], seva37: [{ name: 'Ashok ji', amount: 25000 }], seva32: [{ name: 'Niladri ji', amount: 21000 }] };
+const namedSum = id => (SEVA_NAMED[id] || []).reduce((a, b) => a + b.amount, 0);
 // Gupt Daan has committed the whole Ghanta and Nandi Ji sevas; the balance comes in the next instalment, so they are not open to others
 const SEVA_COMMIT = { seva8: 51000 }; // Gupt Daan committed the Temple Ghanta
 function sevaRows(list) {
@@ -2036,7 +2040,7 @@ function sevaItem(x) {
   const v = sevaVal(x);
   const given = (typeof SEVA_GIVEN !== 'undefined' && SEVA_GIVEN[x.id]) ? SEVA_GIVEN[x.id] : 0;
   const ss = typeof sheetSeva === 'function' ? sheetSeva(x.id) : null;
-  const names = [...(given ? [`Gupt Daan ${lakh(given)}`] : []), ...((ss && ss.bookings) ? ss.bookings.map(b => `${b.name} ${lakh(b.share)}`) : [])];
+  const names = [...(given ? [`Gupt Daan ${lakh(given)}`] : []), ...(SEVA_NAMED[x.id] || []).map(n => `${n.name} ${lakh(n.amount)}`), ...((ss && ss.bookings) ? ss.bookings.map(b => `${b.name} ${lakh(b.share)}`) : [])];
   const status = x.status || '';
   const isConfirm = /confirm/i.test(status);
   const isPlaceholder = /placeholder|tbd/i.test(status);
