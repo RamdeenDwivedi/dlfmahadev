@@ -1872,6 +1872,8 @@ const bookedSum = id => (SEVA_BOOKED[id] || []).reduce((a, b) => a + b.amount, 0
 const bookedNames = id => (SEVA_BOOKED[id] || []).map(n => `${n.name} booked${n.amount ? ' ' + lakh(n.amount) : ''}`);
 // Gupt Daan has committed the whole Temple Ghanta; the balance comes in the next instalment, so it is not open to others
 const SEVA_COMMIT = { seva8: 51000 };
+// Murtis already taken in full (committee sheet, 24 Dec 2026): id, sponsor, status
+const SPONSORED_MURTIS = [['seva33', 'Shri Deepak ji', 'Booked'], ['seva34', 'Gupt Daan 🙏', '₹21,000 received'], ['seva35', 'Shri Rajeev Ranjan ji', 'Booked'], ['seva32', 'Shri Niladri ji', '₹21,000 received'], ['seva38', 'Shri Sandeep Shetty', 'Booked']];
 function sevaRows(list) {
   return list.map(x => {
       const v = sevaVal(x), left = x.slots - x.bookings.length;
@@ -2056,10 +2058,13 @@ function sevaItem(x) {
 RENDER.seva = () => {
   loadSevaStatus.done || (loadSevaStatus(), loadSevaStatus.done = true);
   const st = S.settings;
-  const all = (S.sevas || []).filter(x => !x.hidden);
+  const sponsoredIds = new Set(SPONSORED_MURTIS.map(m => m[0]));
+  const sponsoredSevas = (S.sevas || []).filter(x => sponsoredIds.has(x.id));
+  const all = (S.sevas || []).filter(x => !x.hidden && !sponsoredIds.has(x.id) && (DEFAULT_SEVAS.some(d => d.id === x.id) || (x.bookings || []).length));
   const idols = (S.idols || []);
-  const total = sum(all.map(x => (x.slots || 0) * (x.amount || 0)));
-  const given = sum(all.map(x => sevaVal(x).booked));
+  const every = [...all, ...sponsoredSevas];
+  const total = sum(every.map(x => (x.slots || 0) * (x.amount || 0)));
+  const given = sum(every.map(x => sevaVal(x).booked));
   const openAmt = Math.max(0, total - given);
   const ph = String(st.auditPhone || '').replace(/\D/g, ''), wa = ph.length === 10 ? '91' + ph : ph;
   const cats = ['Construction & Structure', 'Sacred Idols & Fittings', 'Utilities & Infrastructure', 'Pooja & Events'];
@@ -2072,7 +2077,7 @@ RENDER.seva = () => {
   const known = new Set(cats);
   const other = all.filter(x => !known.has(x.cat));
   if (other.length) groups.push({ name: 'Other', icon: '📌', items: other, catTotal: sum(other.map(x => (x.slots||0)*(x.amount||0))) });
-  const sponsoredIdols = idols.filter(x => x.sponsor && !x.amount);
+  const sponsoredIdols = [...idols.filter(x => x.sponsor && !x.amount && x.name !== 'Ganesh Ji'), ...SPONSORED_MURTIS.map(([id, sponsor, status]) => { const d = sponsoredSevas.find(x => x.id === id); return d && { name: d.name, sponsor, status, amount: d.amount, seva: true }; }).filter(Boolean)];
 
   return `
   ${sevaAdmin()}
@@ -2082,14 +2087,14 @@ RENDER.seva = () => {
     <div class="sv-total"><span class="pbar"><span style="width:${Math.max(2, pctOf(given, total))}%"></span></span><small>${lakh(given)} received of <b>${lakh(total)}</b> target - <b>${lakh(openAmt)} open</b></small></div>
     <div class="week-nums" style="margin:10px 0 6px">
       <div><b>${lakh(total)}</b><span>Total target</span></div>
-      <div><b>${all.length}</b><span>Items</span></div>
-      <div><b>${sum(all.map(x=>x.slots||0))}</b><span>Total slots</span></div>
+      <div><b>${every.length}</b><span>Items</span></div>
+      <div><b>${sum(every.map(x=>x.slots||0))}</b><span>Total slots</span></div>
     </div>
     ${groups.map(g => `
       <h3 class="sv-h">${g.icon} ${esc(g.name)} <span class="muted small" style="font-weight:400">(${g.items.length} items - ${lakh(g.catTotal)})</span></h3>
       <div class="sv-list">${g.items.map(sevaItem).join('')}</div>
     `).join('')}
-    ${sponsoredIdols.length ? `<h3 class="sv-h">🙏 Already Sponsored (Murtis)</h3><div class="sv-list">${sponsoredIdols.map(x => `<div class="sv-row sponsored"><div class="sv-main"><b>${esc(x.name)}</b><small>Sponsored - ${esc(x.sponsor)}</small></div><div class="sv-side">${x.name === 'Narmadeshwar Shivling' ? '<b>Rs 50,000</b>' : '<b>Sponsored</b>'}</div></div>`).join('')}</div>` : ''}
+    ${sponsoredIdols.length ? `<h3 class="sv-h">🙏 Already Sponsored (Murtis)</h3><div class="sv-list">${sponsoredIdols.map(x => `<div class="sv-row sponsored"><div class="sv-main"><b>${esc(x.name)}</b><small>Sponsored - ${esc(x.sponsor)}</small></div><div class="sv-side">${x.name === 'Narmadeshwar Shivling' ? '<b>Rs 50,000</b>' : x.seva ? `<b>${inr(x.amount)}</b><small>${esc(x.status)}</small>` : '<b>Sponsored</b>'}</div></div>`).join('')}</div>` : ''}
     <p class="sv-any-line">Any amount is seva too. <button class="link" data-act="selfDonate">Donate any amount &gt;</button></p>
     <div class="row-actions sv-contact"${ADMIN ? '' : ' hidden'}><a class="btn sm wa" href="https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(`Har Har Mahadev, I would like to sponsor a seva for ${st.temple}.`)}" target="_blank" rel="noopener">Questions? WhatsApp ${esc(st.auditName)}</a><button class="btn sm wa" data-act="shareSevas">Invite a family</button></div>
     <p class="hint">Amounts as in the committee sheet. "Booked" means a donor has reserved the item and the payment is still to come.</p>
