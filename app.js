@@ -125,43 +125,29 @@ const EVIDENCE = [
 ];
 // Quick-pick contribution levels for family seva / donations.
 const SPONSOR_LEVELS = [51000, 100000, 111000, 121000, 151000, 200000];
-// Sponsorship catalog (from DLF_WH_Temple_Sponsorship_Tracker.xlsx, committee review 23 Dec 2026)
+// Sponsorship catalog: the committee's 20-item sheet of 24 Dec 2026 is the base (amounts as written there)
 // Fields: id, name, amount (unit), slots (qty), cat, status, note
 const DEFAULT_SEVAS = [
-  // Construction & Structure
-  ['seva7',  'Door - East (Burma Teak Wood)',          215000, 1,  'Construction & Structure',   'Confirm Qty/Unit',   'Verify dimensions, Rs 6,000/cu ft note & 18% GST quote'],
-  ['seva10', 'Door - North (Burma Teak Wood)',         215000, 1,  'Construction & Structure',   'Confirm Qty/Unit',   'Verify dimensions, Rs 6,000/cu ft note & 18% GST quote'],
-  ['seva2',  'Shikhar & Kalash (combined)',             151000, 1,  'Construction & Structure',   'Confirm Qty/Unit',   'Confirm whether offered combined (Rs 1.51L) or split separately'],
-  ['seva5',  'Mandap Floor',                            100000, 1,  'Construction & Structure',   'Initial Sheet',      'Includes mandap flooring work'],
-  ['seva0',  'Garbh Gruh Sanctum',                       51000, 1,  'Construction & Structure',   'Placeholder (Rs 51k)', 'Was TBD on handwritten sheet - placeholder Rs 51k; revise after review'],
-  ['seva18', 'Pillars (Large)',                          150000, 0,  'Construction & Structure',   'Confirm Qty/Unit',   'Count TBD (set to 0 placeholder) - enter count (e.g., 4) @ Rs 1.50L each'],
-  ['seva19', 'Pillars (Small - 2)',                      100000, 1,  'Construction & Structure',   'Confirm Qty/Unit',   'Confirm if Rs 1.00L is total for both pillars or per pillar'],
-  // Sacred Idols & Fittings
-  ['seva6',  'Deep Stambh',                               51000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Single sponsor or joint family option'],
-  ['seva9',  'Dwaja (temple flag)',                        51000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Temple flagstaff / dwaja'],
-  ['seva31', 'Lord Murugan (Kartikeya)',                  51000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Deity idol sponsorship'],
-  ['seva32', 'Maa Parvati',                               51000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Deity idol sponsorship'],
-  ['seva33', 'Lord Ganesh',                               51000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Deity idol sponsorship'],
-  ['seva34', 'Lord Hanuman',                              51000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Primary Hanuman idol'],
-  ['seva35', 'Lord Hanuman (Small)',                      21000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Smaller Hanuman idol (revised from 51k on sheet)'],
-  ['seva36', 'Lord Shiva',                               100000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Main deity sponsorship (confirm if separate from existing Shivling)'],
-  ['seva37', 'Nandi',                                    100000, 1,  'Sacred Idols & Fittings',    'Confirm Qty/Unit',   'Rs 1L per 24 Dec committee sheet (was Rs 51k); Trishul bracketed with Nandi - confirm separate vs combined'],
-  ['seva38', 'Trishul',                                   51000, 1,  'Sacred Idols & Fittings',    'Confirm Qty/Unit',   'Bracketed with Nandi on sheet - confirm separate (Rs 51k ea) vs combined'],
-  ['seva8',  'Temple Bell (Ghanta)',                      51000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Main temple bell'],
-  ['seva39', 'Pooja Utensils',                            51000, 1,  'Sacred Idols & Fittings',    'Initial Sheet',      'Brass/copper daily pooja utensils set'],
-  // Utilities & Infrastructure
-  ['seva20', 'Wiring',                                    51000, 1,  'Utilities & Infrastructure', 'Placeholder (Rs 51k)', 'Was TBD - placeholder Rs 51k; confirm against electrical quote'],
-  ['seva21', 'Plumbing',                                  51000, 1,  'Utilities & Infrastructure', 'Placeholder (Rs 51k)', 'Was TBD - placeholder Rs 51k; confirm against plumbing quote'],
-  ['seva22', 'Lighting',                                  51000, 1,  'Utilities & Infrastructure', 'Placeholder (Rs 51k)', 'Was TBD - placeholder Rs 51k; confirm interior & facade lighting scope'],
-  ['seva23', 'Donation Box',                              51000, 1,  'Utilities & Infrastructure', 'Placeholder (Rs 51k)', 'Was TBD - placeholder Rs 51k; confirm hundi/box spec & lock'],
-  ['seva24', 'Water System',                              51000, 1,  'Utilities & Infrastructure', 'Placeholder (Rs 51k)', 'Was TBD - placeholder Rs 51k; confirm water line/abhishek drainage'],
-  ['seva25', 'Material',                                  51000, 1,  'Utilities & Infrastructure', 'Placeholder (Rs 51k)', 'Was TBD - placeholder Rs 51k; misc construction materials'],
-  // Pooja & Events
-  ['seva26', 'Pooja (Days 1-5) - Yajman (Top 30)',       51000, 30, 'Pooja & Events',             'Placeholder (Rs 51k)', '30 Yajman slots @ Rs 51k placeholder = Rs 15.30L (confirm rate & total slots)'],
-  ['seva27', 'Materials - Pooja Samagri',                 50000, 1,  'Pooja & Events',             'Initial Sheet',      'Samagri items for 5-day pooja; check if extra materials needed'],
-  ['seva28', 'Bhandara',                                 150000, 1,  'Pooja & Events',             'Initial Sheet',      'Prasad / community meal; partial sponsorships possible'],
-  ['seva29', 'Flower Decoration',                        151000, 1,  'Pooja & Events',             'Initial Sheet',      'Temple & venue floral decoration for 5-day inauguration'],
-  ['seva30', 'Hawan',                                     50000, 1,  'Pooja & Events',             'Initial Sheet',      'Hawan samagri & setup'],
+  ['seva7', 'Door - East', 100000, 1, 'Construction & Structure', 'Committee sheet', ''],
+  ['seva10', 'Door - North', 100000, 1, 'Construction & Structure', 'Committee sheet', ''],
+  ['seva2', 'Shikhar & Kalash', 51000, 1, 'Construction & Structure', 'Committee sheet', ''],
+  ['seva5', 'Mandap Floor', 100000, 1, 'Construction & Structure', 'Committee sheet', ''],
+  ['seva0', 'Garbh Gruh Sanctum', 21000, 1, 'Construction & Structure', 'Committee sheet', ''],
+  ['seva36', 'Lord Siva', 100000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva40', 'Nag Devata', 31000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva31', 'Lord Murugan', 51000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva33', 'Lord Ganesha', 21000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva34', 'Lord Hanuman', 21000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva35', 'Lord Hanuman (Small)', 21000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva32', 'Maa Parvati', 21000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva37', 'Nandi', 100000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva38', 'Trishul', 21000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva8', 'Temple Bell (Ghanta)', 51000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva39', 'Pooja Utensils', 21000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva23', 'Donation Box', 11000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
+  ['seva41', 'Water Kalash on top of Shiva', 0, 1, 'Sacred Idols & Fittings', 'Committee sheet', 'Silver kalash, offered in kind; size to be shared'],
+  ['seva42', 'Dhoop Stambha', 51000, 1, 'Sacred Idols & Fittings', 'Committee sheet', 'Cheque to be received'],
+  ['seva9', 'Dwaja (temple flag)', 51000, 1, 'Sacred Idols & Fittings', 'Committee sheet', ''],
 ].map(([id, name, amount, slots, cat, status, note]) => ({ id, name, amount, slots, cat, status, note, bookings: [] }));
 // Prana Pratishtha Mahotsav sevas (kept for backward compat; main list now includes event items above)
 const EVENT_SEVAS = [];
@@ -300,7 +286,7 @@ function migrate7(s) {
   return s;
 }
 /* v8+: add any new published day totals (seed-d*) that this phone doesn't have yet. */
-const SEED_VERSION = 29;
+const SEED_VERSION = 30;
 function migrateSeeds(s) {
   if ((s.meta?.version || 1) >= SEED_VERSION) return s;
   const have = new Set((s.donations || []).map(d => d.id));
@@ -327,8 +313,8 @@ function migrateSeeds(s) {
     (s.donations || []).forEach(d => { if (d.mode === 'Cash' && !d.cashWith) d.cashWith = 'Mr. Ram'; if (d.mode === 'Cash') d.deposited = CASH_PAID.has(d.id) ? true : false; });
     (s.dayProofs || []).forEach(p => { if (p.deposited == null) p.deposited = false; });
   }
-  // v29: refresh sponsorship catalog from DLF_WH_Temple_Sponsorship_Tracker.xlsx (23 Dec 2026)
-  if (v < 29) {
+  // v30: rebuild the sponsorship catalog from the committee's 20-item sheet (24 Dec 2026)
+  if (v < 30) {
     const old = s.sevas || [];
     const byId = new Map(old.map(x => [x.id, x]));
     const rebuilt = DEFAULT_SEVAS.map(d => {
@@ -743,7 +729,7 @@ const findSeva = id => (S.sevas || []).find(v => v.id === id) || ((S.idols || []
 function sevaVal(x) {
   const ss = sheetSeva(x.id), total = x.amount * x.slots;
   const booked = Math.min(total, (SEVA_GIVEN[x.id] || 0) + namedSum(x.id) + (ss ? sum(ss.bookings.map(b => +b.share || 0)) : sum(x.bookings.filter(b => !SEVA_PRE_LOCAL.includes(b.id)).map(b => +b.amount || x.amount))));
-  const reserved = total > 0 ? Math.min(total, Math.max(booked, SEVA_COMMIT[x.id] || 0)) : 0, open = total - reserved, parts = total >= 200000 ? SEVA_PARTS.filter(v => v < x.amount && v <= open) : [];
+  const reserved = total > 0 ? Math.min(total, Math.max(booked + bookedSum(x.id), SEVA_COMMIT[x.id] || 0)) : 0, open = total - reserved, parts = total >= 200000 ? SEVA_PARTS.filter(v => v < x.amount && v <= open) : [];
   return { total, booked, open, pct: pctOf(booked, total), parts, due: reserved - booked };
 }
 // every seva the public list shows (temple sevas + murtis still open for sponsorship)
@@ -1235,7 +1221,7 @@ function towerList() {
 // Honour roll: special sponsors confirmed by the committee + the WH register (before the drive) + paid receipts in the drive book.
 // Gupt Daan donors are never named. Corrections come from the Temple Committee (Mr. Ram).
 const HONOUR_SPECIAL = [
-  { donor: 'Gupt Daan 🙏', note: 'Received ₹74,000: Ghanta ₹11,000 · Nandi Ji ₹42,000 · Hanuman Ji ₹21,000', amount: 171000, committed: 'committed · ₹97,000 pending' },
+  { donor: 'Gupt Daan 🙏', note: 'Received ₹53,000: Ghanta ₹11,000 · Nandi Ji ₹21,000 · Hanuman Ji ₹21,000', amount: 171000, committed: 'committed · ₹1,18,000 pending' },
   { donor: 'Shri Murali ji', note: 'Narmadeshwar Shivling', amount: 50000 },
   { donor: 'Ashok ji', note: 'Lord Shiva ₹50,000 · Nandi Ji ₹25,000 (part)', amount: 75000 },
 ];
@@ -1875,12 +1861,17 @@ function sevaChips(x) {
 }
 const SEVA_PRE_LOCAL = ['b-gupt-ghanta'];
 // money already received for a seva before online booking (Gupt Daan): shown as progress, the rest stays open for everyone
-const SEVA_GIVEN = { seva8: 11000, seva34: 21000, seva37: 42000 }; // Gupt Daan received: Ghanta 11k, Hanuman 21k, Nandi 21k (12 Dec) + 21k (24 Dec)
+const SEVA_GIVEN = { seva8: 11000, seva34: 21000, seva37: 21000 }; // Gupt Daan received: Ghanta 11k, Hanuman 21k, Nandi 21k
 // Named donors' money received (committee sheet, 24 Dec 2026). Their payments are in the Collections tab as day totals, so never also add them as bookings.
-const SEVA_NAMED = { seva36: [{ name: 'Ashok ji', amount: 50000 }], seva37: [{ name: 'Ashok ji', amount: 25000 }], seva32: [{ name: 'Niladri ji', amount: 21000 }] };
+const SEVA_NAMED = { seva36: [{ name: 'Ashok ji', amount: 50000 }], seva37: [{ name: 'Ashok ji', amount: 25000 }, { name: 'L.K. Singha / Usha Sinha ji', amount: 10001 }], seva32: [{ name: 'Niladri ji', amount: 21000 }] };
 const namedSum = id => (SEVA_NAMED[id] || []).reduce((a, b) => a + b.amount, 0);
-// Gupt Daan has committed the whole Ghanta and Nandi Ji sevas; the balance comes in the next instalment, so they are not open to others
-const SEVA_COMMIT = { seva8: 51000 }; // Gupt Daan committed the Temple Ghanta
+// Booked by a named donor, payment still to come
+const SEVA_BOOKED = { seva36: [{ name: 'Murali ji', amount: 50000 }], seva37: [{ name: 'Ashok ji', amount: 25000 }], seva33: [{ name: 'Deepak ji', amount: 21000 }], seva35: [{ name: 'Rajeev Ranjan ji', amount: 21000 }],
+  seva38: [{ name: 'Sandeep Shetty', amount: 21000 }], seva41: [{ name: 'Sandeep Shetty', amount: 0 }], seva42: [{ name: 'Booked, cheque awaited', amount: 51000 }] };
+const bookedSum = id => (SEVA_BOOKED[id] || []).reduce((a, b) => a + b.amount, 0);
+const bookedNames = id => (SEVA_BOOKED[id] || []).map(n => `${n.name} booked${n.amount ? ' ' + lakh(n.amount) : ''}`);
+// Gupt Daan has committed the whole Temple Ghanta; the balance comes in the next instalment, so it is not open to others
+const SEVA_COMMIT = { seva8: 51000 };
 function sevaRows(list) {
   return list.map(x => {
       const v = sevaVal(x), left = x.slots - x.bookings.length;
@@ -2040,7 +2031,7 @@ function sevaItem(x) {
   const v = sevaVal(x);
   const given = (typeof SEVA_GIVEN !== 'undefined' && SEVA_GIVEN[x.id]) ? SEVA_GIVEN[x.id] : 0;
   const ss = typeof sheetSeva === 'function' ? sheetSeva(x.id) : null;
-  const names = [...(given ? [`Gupt Daan ${lakh(given)}`] : []), ...(SEVA_NAMED[x.id] || []).map(n => `${n.name} ${lakh(n.amount)}`), ...((ss && ss.bookings) ? ss.bookings.map(b => `${b.name} ${lakh(b.share)}`) : [])];
+  const names = [...(given ? [`Gupt Daan ${lakh(given)}`] : []), ...(SEVA_NAMED[x.id] || []).map(n => `${n.name} ${lakh(n.amount)}`), ...bookedNames(x.id), ...((ss && ss.bookings) ? ss.bookings.map(b => `${b.name} ${lakh(b.share)}`) : [])];
   const status = x.status || '';
   const isConfirm = /confirm/i.test(status);
   const isPlaceholder = /placeholder|tbd/i.test(status);
@@ -2086,25 +2077,14 @@ RENDER.seva = () => {
   return `
   ${sevaAdmin()}
   <section class="card seva-one">
-    <div class="card-h"><h2>Sponsorship List (Tentative)</h2><span class="muted small">Committee review: 23 Dec 2026</span></div>
-    <p class="hint" style="margin:0 0 10px">Narmadeshwar Shivling Temple construction &amp; 5-day inauguration pooja. Amounts marked "Confirm/Placeholder" will be finalized after vendor quotes / committee decision.</p>
-    <div class="sv-total"><span class="pbar"><span style="width:${Math.max(2, pctOf(given, total))}%"></span></span><small>${lakh(given)} received of <b>${lakh(total)}</b> target - <b>${lakh(openAmt)} open</b> (excl. Large Pillars qty TBD)</small></div>
+    <div class="card-h"><h2>Sponsorship List</h2><span class="muted small">Committee sheet: 24 Dec 2026</span></div>
+    <p class="hint" style="margin:0 0 10px">Items and amounts as listed in the committee's sponsorship sheet (24 Dec 2026).</p>
+    <div class="sv-total"><span class="pbar"><span style="width:${Math.max(2, pctOf(given, total))}%"></span></span><small>${lakh(given)} received of <b>${lakh(total)}</b> target - <b>${lakh(openAmt)} open</b></small></div>
     <div class="week-nums" style="margin:10px 0 6px">
       <div><b>${lakh(total)}</b><span>Total target</span></div>
       <div><b>${all.length}</b><span>Items</span></div>
       <div><b>${sum(all.map(x=>x.slots||0))}</b><span>Total slots</span></div>
     </div>
-    <details class="small" style="margin:0 0 10px"><summary>Key items to confirm at the 23 Dec committee meeting</summary>
-      <ul style="margin:6px 0 0;padding-left:18px">
-        <li><b>Large Pillars (Item 18):</b> Qty TBD (set to 0) @ Rs 1.50L each - excluded from total until finalized (e.g. 4 pillars = +Rs 6.00L).</li>
-        <li><b>Small Pillars - 2 (Item 19):</b> Rs 1.00L assumed total for both; confirm if per pillar (+Rs 1.00L).</li>
-        <li><b>Nandi &amp; Trishul (Items 13-14):</b> Rs 51,000 each assumed; confirm if combined Rs 51,000 (-Rs 51,000).</li>
-        <li><b>Shikhar &amp; Kalash (Item 3):</b> Combined Rs 1.51L; confirm if split separately.</li>
-        <li><b>Yajman Top 30 (Item 26):</b> 30 slots @ Rs 51,000 = Rs 15.30L; confirm rate and total slots.</li>
-        <li><b>Burma Teak Doors (Items 1-2):</b> Rs 2.15L each; verify dimensions, timber quote &amp; 18% GST.</li>
-        <li><b>Placeholder Rs 51k items (17, 20-25):</b> confirm against vendor quotes; consider adding Pandit dakshina, sound/PA, CCTV, gate, plaques.</li>
-      </ul>
-    </details>
     ${groups.map(g => `
       <h3 class="sv-h">${g.icon} ${esc(g.name)} <span class="muted small" style="font-weight:400">(${g.items.length} items - ${lakh(g.catTotal)})</span></h3>
       <div class="sv-list">${g.items.map(sevaItem).join('')}</div>
@@ -2112,7 +2092,7 @@ RENDER.seva = () => {
     ${sponsoredIdols.length ? `<h3 class="sv-h">🙏 Already Sponsored (Murtis)</h3><div class="sv-list">${sponsoredIdols.map(x => `<div class="sv-row sponsored"><div class="sv-main"><b>${esc(x.name)}</b><small>Sponsored - ${esc(x.sponsor)}</small></div><div class="sv-side">${x.name === 'Narmadeshwar Shivling' ? '<b>Rs 50,000</b>' : '<b>Sponsored</b>'}</div></div>`).join('')}</div>` : ''}
     <p class="sv-any-line">Any amount is seva too. <button class="link" data-act="selfDonate">Donate any amount &gt;</button></p>
     <div class="row-actions sv-contact"${ADMIN ? '' : ' hidden'}><a class="btn sm wa" href="https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(`Har Har Mahadev, I would like to sponsor a seva for ${st.temple}.`)}" target="_blank" rel="noopener">Questions? WhatsApp ${esc(st.auditName)}</a><button class="btn sm wa" data-act="shareSevas">Invite a family</button></div>
-    <p class="hint">* Tentative schedule (more or less) subject to committee review. Items marked "Confirm Qty/Unit" or "Placeholder (Rs 51k)" need final confirmation. Large Pillars qty is TBD (set to 0) and excluded from total until finalized. Every rupee is receipted.</p>
+    <p class="hint">Amounts as in the committee sheet. "Booked" means a donor has reserved the item and the payment is still to come.</p>
   </section>
   ${ADMIN ? `<section class="card"><h2>Admin - seva tools</h2><div class="row-actions" style="justify-content:flex-start"><button class="btn sm" data-act="addSeva">+ Add seva item</button><a class="btn sm" href="assets/seva-slide.jpg" download="Temple-seva-slide.jpg">Seva slide</a><a class="btn sm" href="assets/mahotsav-seva-slide.jpg" download="Prana-Pratishtha-seva-slide.jpg">Mahotsav slide</a></div>
     <div class="rem-list" style="margin-top:10px">${(S.idols || []).map(x => `<div class="rem"><div><div class="who">${esc(x.name)}${x.amount ? ` - ${inr(x.amount)}` : ''}</div><div class="meta">${x.sponsor ? `Sponsored by <b>${esc(x.sponsor)}</b>` : 'Open'}</div></div><div class="row-actions"><button class="btn sm" data-act="setIdol" data-id="${x.id}">${x.sponsor ? 'Edit' : 'Assign sponsor'}</button></div></div>`).join('')}</div></section>` : ''}`;
