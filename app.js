@@ -123,9 +123,8 @@ const EVIDENCE = [
   ['Our community, every festival', [['fest-ratha-yatra.jpg', 'Ratha Yatra 2026'], ['fest-bhajan.jpg', 'Bhajan sandhya'], ['fest-ganesh-2.jpg', 'Ganesh Chaturthi'], ['fest-ganesh-1.jpg', 'Ganesh puja'], ['fest-onam-1.jpg', 'Onam celebrations'], ['fest-onam-2.jpg', 'Onam'], ['fest-chhath.jpg', 'Chhath Puja'], ['fest-rajyotsava.jpg', 'Kannada Rajyotsava']]],
   ['Drive updates & recognition', [['brief-all-in-one.png', 'All-in-one seva & progress brief'], ['drive-poster.jpg', 'Day 1–3 drive update poster'], ['donor-plaque-reference.jpg', 'Reference: black-stone donor plaque']]],
 ];
-// 12 Dec 2026: sponsorship goal ₹10 lakh. Every seva is one of the levels ₹51,000 · ₹1,00,000 · ₹1,11,000 · ₹1,21,000 · ₹1,51,000 · ₹2,00,000.
+// Quick-pick contribution levels for family seva / donations.
 const SPONSOR_LEVELS = [51000, 100000, 111000, 121000, 151000, 200000];
-const SPONSOR_GOAL = 1000000;
 // Sponsorship catalog (from DLF_WH_Temple_Sponsorship_Tracker.xlsx, committee review 23 Dec 2026)
 // Fields: id, name, amount (unit), slots (qty), cat, status, note
 const DEFAULT_SEVAS = [
@@ -744,7 +743,7 @@ const findSeva = id => (S.sevas || []).find(v => v.id === id) || ((S.idols || []
 function sevaVal(x) {
   const ss = sheetSeva(x.id), total = x.amount * x.slots;
   const booked = Math.min(total, (SEVA_GIVEN[x.id] || 0) + (ss ? sum(ss.bookings.map(b => +b.share || 0)) : sum(x.bookings.filter(b => !SEVA_PRE_LOCAL.includes(b.id)).map(b => +b.amount || x.amount))));
-  const reserved = Math.min(total, Math.max(booked, SEVA_COMMIT[x.id] || 0)), open = total - reserved, parts = x.id === 'seva3' ? [125000, 250000, 375000].filter(v => v < open) : x.amount >= 200000 ? SEVA_PARTS.filter(v => v < x.amount && v <= open) : [];
+  const reserved = total > 0 ? Math.min(total, Math.max(booked, SEVA_COMMIT[x.id] || 0)) : 0, open = total - reserved, parts = total >= 200000 ? SEVA_PARTS.filter(v => v < x.amount && v <= open) : [];
   return { total, booked, open, pct: pctOf(booked, total), parts, due: reserved - booked };
 }
 // every seva the public list shows (temple sevas + murtis still open for sponsorship)
