@@ -734,3 +734,5 @@ h1.brand-title { margin: 0; font-size: inherit; font-weight: inherit; line-heigh
 .task-h .badge { flex: none; }
 .task p { margin: 6px 0 10px; line-height: 1.45; }
 .task-meta { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+
+.don-list{list-style:none;margin:0;padding:0}.don-row{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--border)}.don-d{flex:0 0 52px;color:var(--muted,#777);font-size:.85em}.don-n{flex:1;min-width:0}.don-a{text-align:right;white-space:nowrap}

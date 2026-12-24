@@ -363,7 +363,32 @@ function applyOnline(sum) {
 try { applyOnline(JSON.parse(localStorage.getItem(ONL_KEY) || 'null')); } catch {}
 function loadOnline() {
   if (!ONLINE_URL) return;
+  loadDonations();
   api({ action: 'summary' }).then(j => { try { localStorage.setItem(ONL_KEY, JSON.stringify(j)); } catch {} applyOnline(j); if (!document.querySelector('dialog[open]')) render(); }).catch(() => {});
+}
+// Public list of every confirmed donation (date, name, tower, amount; Gupt Daan unnamed, no phone or flat)
+const DON = { rows: null, q: '' };
+const DON_KEY = 'templeFundDrive.donations';
+try { DON.rows = JSON.parse(localStorage.getItem(DON_KEY) || 'null')?.rows || null; } catch {}
+function loadDonations() {
+  if (!ONLINE_URL) return;
+  api({ action: 'donations' }).then(j => { DON.rows = j.rows || []; try { localStorage.setItem(DON_KEY, JSON.stringify(j)); } catch {} if (!document.querySelector('dialog[open]')) render(); }).catch(() => {});
+}
+const donRow = r => `<li class="don-row"><span class="don-d">${fmtD(r.date)}</span><span class="don-n"><b>${esc(r.name)}</b>${r.tower ? ` <small class="muted">${esc(r.tower)}</small>` : ''}${r.what ? ` <small class="muted">· ${esc(r.what)}</small>` : ''}</span><span class="don-a"><b>${inr(r.amount)}</b> <small class="muted">${r.mode}</small></span></li>`;
+function donationsCard() {
+  const rows = DON.rows;
+  if (!rows) return '<p class="muted small">Loading donations…</p>';
+  if (!rows.length) return empty('No donations yet');
+  return `<p class="small muted" style="margin:0 0 8px">${rows.length} donations · ${inr(sum(rows.map(r => r.amount)))} · from the temple's live records. Names are shown with the donor's permission; Gupt Daan stays unnamed.</p>
+    <ul class="don-list">${rows.slice(0, 8).map(donRow).join('')}</ul>
+    <div class="row-actions" style="margin-top:10px"><button class="btn sm" data-act="donationsAll">📜 See all ${rows.length} donations</button></div>`;
+}
+function donationsAllForm() {
+  const rows = DON.rows || [];
+  openModal(`<div class="form"><h3>💝 Every donation so far</h3>
+    <input type="search" placeholder="Search a name" data-don aria-label="Search donations">
+    <ul class="don-list" id="don-list" style="margin-top:10px">${rows.map(donRow).join('')}</ul>
+    <div class="actions"><button type="button" class="btn primary" data-act="closeModal">Close</button></div></div>`, true);
 }
 function loadOnlineList(force) {
   if (!ONLINE_URL || !ADMIN || (ONL.loading) || (ONL.items && !force)) return;
@@ -983,7 +1008,7 @@ const ADMIN_KEY = 'templeFundDrive.admin';
 const ADMIN_HASH = '81ee1a1021bbfb56ffe7d4fe82f04f37b6349193b494c867553f978aebb8a959'; // sha256('dlfmahadev:' + password in lower case, spaces removed)
 const PUBLIC_TABS = ['dashboard', 'film', 'seva'];
 const PUBLIC_ACTS = new Set(['goto', 'closeModal', 'copyUpi', 'shareFilm', 'setAmt', 'selfDonate', 'shareAudit', 'sendAudit', 'shareReceiptFile',
-  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'payApp', 'saveQr', 'donateAmt', 'copySevaLink', 'sevaPick', 'toggleQr', 'printReceipt', 'askReceipt']);
+  'rmPending', 'seek', 'shareSevas', 'adminLogin', 'adminLogout', 'payNow', 'chooseSeva', 'honourAll', 'donationsAll', 'honourFix', 'shareNews', 'svPayNow', 'svQuick', 'payApp', 'saveQr', 'donateAmt', 'copySevaLink', 'sevaPick', 'toggleQr', 'printReceipt', 'askReceipt']);
 let ADMIN = (() => { try { return localStorage.getItem(ADMIN_KEY) === ADMIN_HASH; } catch { return false; } })();
 const isAdmin = () => ADMIN;
 const visibleTabs = () => ADMIN ? TABS : TABS.filter(t => PUBLIC_TABS.includes(t[0]));
@@ -1055,6 +1080,7 @@ function publicPage(T, famN) {
   <div id="sec-seva">${RENDER.seva()}</div>
   <div id="sec-film">${filmCompact()}</div>
   <section class="card"><div class="card-h"><h2>🏆 Top 10 contributors</h2><span class="muted small">Thank you 🙏</span></div>${yajmanList()}</section>
+  <section class="card"><div class="card-h"><h2>💝 Every donation so far</h2><span class="muted small">Latest first</span></div>${donationsCard()}</section>
   <div class="sticky-pay"><button class="btn primary" data-act="selfDonate">🙏 Donate</button><button class="btn" data-act="copyUpi">📋 Copy UPI ID</button></div>`;
 }
 function heroCard(T, famN) {
@@ -1149,6 +1175,7 @@ RENDER.dashboard = () => {
   </section>
 
   <section class="card"><div class="card-h"><h2>🏆 Top 10 contributors</h2><span class="muted small">Same list the public sees</span></div>${yajmanList()}</section>
+  <section class="card"><div class="card-h"><h2>💝 Every donation so far</h2><span class="muted small">Latest first</span></div>${donationsCard()}</section>
   `;
 };
 
@@ -3133,6 +3160,7 @@ const ACTIONS = {
   svQuick: ds => { const f = $('#modal-body form[data-form=sevaBook2]'); if (!f) return; f.paidNow.value = ds.v; updateSevaForm(); },
   svPayNow: (ds, b) => { const f = $('#modal-body form[data-form=sevaBook2]'); if (f) saveDraft(); location.href = b.href; },
   honourAll: () => honourAllForm(),
+  donationsAll: () => donationsAllForm(),
   shareNews: () => { const n = NEWS[0], st = S.settings, T = totals(); openWA('', `${n.icon} *${n.title}*\n${st.temple}\n\n${n.text}${n.notice ? `\n\n📣 *${n.notice.split(':')[0]}:*${n.notice.slice(n.notice.indexOf(':') + 1)}` : ''}\n\n🙏 ${lakh(T.achieved)} of ${lakh(st.target)} received so far · Prana Pratishtha: date yet to be confirmed\nChoose your seva or give any amount: ${siteLink()}\nHar Har Mahadev 🔱`); },
   honourFix: () => { const st = S.settings; openWA(st.auditPhone, `🙏 Correction for the temple honour roll — ${st.temple}\n\nName: \nTower & flat: \nCorrect amount: ₹\nWhat is wrong: \n\n(Please attach the receipt or UPI screenshot if you have it.) Har Har Mahadev`); },
   shareSevas: () => {
@@ -3306,6 +3334,7 @@ document.addEventListener('input', e => {
   if (el.dataset.filter) { UI.col[el.dataset.filter] = el.value; updateColList(); }
   if (el.closest && el.closest('form[data-form=sevaBook2]')) updateSevaForm();
   if (el.closest && el.closest('form[data-form=selfDonate]')) { if (el.name === 'amount') { document.querySelectorAll('#modal-body .chip[data-v]').forEach(c => c.classList.toggle('on', c.dataset.v === el.value)); } updatePayBox(); saveDraft(); }
+  if (el.matches && el.matches('[data-don]')) { const q = el.value.trim().toLowerCase(), l = $('#don-list'); if (l) l.innerHTML = (DON.rows || []).filter(r => !q || (r.name + ' ' + r.tower + ' ' + r.what).toLowerCase().includes(q)).map(donRow).join(''); }
   if (el.matches && el.matches('[data-honour]')) { const q = el.value.trim().toLowerCase().replace(/[\s-]+/g, ''); const l = $('#honour-list'); if (l) l.innerHTML = honourRoll().map((x, i) => ({ x, i })).filter(({ x }) => !q || (x.donor + x.note).toLowerCase().replace(/[\s-]+/g, '').includes(q)).map(({ x, i }) => honourRow(x, i)).join('') || '<li class="muted">No match. Use “Report a correction” and the committee will add you.</li>'; }
   if (el.dataset.files === 'q') { FILES.q = el.value; const l = $('#files-list'); if (l) l.innerHTML = filesList(); }
   if (el.dataset.lg === 'q') { LG.q = el.value; const l = $('#lg-list'); if (l) l.innerHTML = ledgerList(); }
